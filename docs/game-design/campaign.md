@@ -28,7 +28,7 @@
 
 ## 分數
 
-設定上分數由三項組成（[divine-war.md](../world-building/divine-war.md)）：吸收的源質、轉化的源質、信仰之力。草案的換算方式：
+設定上分數由三項組成（[divine-war.md](../world-building/divine-war.md)）：吸收的源質、轉化的源質、信仰之力。換算方式（暫定，待討論）：
 
 ```
 綜合分數 = 吸收的源質 + 轉化的源質 + 信仰之力 × k
