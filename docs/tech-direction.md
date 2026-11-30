@@ -175,6 +175,6 @@ Several parts of this direction rest on guesses that only running code can settl
 5. Startup (WASM compile, first chunk's assets, gzipped textures) and the GitHub Pages deploy, including a deploy while a tab is open, behave as described.
 6. Chunk catch-up by direct calculation in job workers matches replaying every step, and saves survive the browser.
 
-## Open question
+## Decided: the plane is top-down
 
-Is the plane side-view (platformer style, with gravity and jumping) or top-down (a ground plane, free movement in two directions)? This decides the camera, the world layout, and whether gravity is part of the simulation. The axis rule above works for both.
+The plane is top-down: a ground plane with free movement in two directions, no gravity in the simulation, and Z as height above the ground. This was decided on 2026-11-30 with the gameplay design ([game-design/](game-design/README.md)); the prototype already ran top-down. The side-view half of the axis rule above is kept only as a record.

@@ -10,7 +10,7 @@ vessel 的故事背景是雅拉世界的「神權之戰」。這個資料夾收�
 | [gods.md](gods.md) | 神：怎麼成神、分類、自然神與信仰神、神器、天國、戰後的神 |
 | [divine-war.md](divine-war.md) | 神權之戰：起因、萬軍神歌、規則、過程、結算與加冕 |
 | [game-mapping.md](game-mapping.md) | 設定對應到遊戲的部分：玩家身分、祭壇、奇觀 |
-| [gameplay-notes.md](gameplay-notes.md) | **未定案**：討論中提過的玩法想法，不是設計依據 |
+| [gameplay-notes.md](gameplay-notes.md) | **未定案**：討論中提過的玩法想法，不是設計依據。整理後的玩法設計草案在 [../game-design/](../game-design/README.md) |
 | [glossary.md](glossary.md) | 名詞表 |
 | [open-questions.md](open-questions.md) | 還沒決定的項目 |
 
