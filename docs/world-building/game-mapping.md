@@ -49,4 +49,4 @@
 - 整場神權之戰：全域的殘響耗盡時，以源質與信仰之力的綜合分數結算，組成見 [divine-war.md](divine-war.md)。
 - 設定提供的是多種獲勝方式，不只是把對手打倒。
 
-玩法還沒有開始設計。討論中提過的玩法想法另外記在 [gameplay-notes.md](gameplay-notes.md)，都還不是定案。
+玩法設計的草案在 [../game-design/](../game-design/README.md)。更早的討論筆記留在 [gameplay-notes.md](gameplay-notes.md)。
