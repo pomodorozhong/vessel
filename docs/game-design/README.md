@@ -105,7 +105,7 @@
 
 | 文件 | 內容 |
 | --- | --- |
-| [happy-paths.md](happy-paths.md) | 三條 happy path：新手的第一局、老手的一整場戰役、落敗之後的防守戰。想快速看懂整個遊戲，先看這一頁 |
+| [happy-paths.md](happy-paths.md) | 四條 happy path：新手的第一局、老手的一整場戰役、落敗之後的防守戰、純戰鬥路線。想快速看懂整個遊戲，先看這一頁 |
 | [region-run.md](region-run.md) | 一局爭奪戰：殘響怎麼流動、場上有誰、祭壇與勝負、信眾、軍隊、領地、奇觀 |
 | [player.md](player.md) | 神眷者：操作模式、魔力、陣亡與繼任、教義、神器、技能、成長、英靈、陣營傾向 |
 | [campaign.md](campaign.md) | 整場神權之戰：全球時間、地盤與強化、落敗與防守戰、分數、被動樹、最終結算 |
