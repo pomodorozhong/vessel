@@ -10,6 +10,8 @@
 | `sim.cjs` | 不畫圖跑 `world-map.html` 的規則，八種自動打法各 300 場 | |
 | `busy.cjs` | 量反攻實際發生的次數與丟掉地盤的比例 | |
 
+同一個場景的十種畫面風格與戰鬥節奏不在這裡，在 [prototype/first-scene/](../first-scene/README.md)：它也是草稿，但在建置流程裡，會部署到 GitHub Pages。
+
 ## 怎麼用
 
 - 網頁直接用瀏覽器開啟。字型從 Google Fonts 載入，沒有網路時會換成系統字型。
