@@ -4,6 +4,8 @@ A top-down game for desktop browsers, set in the Divine War of the Yara world. T
 
 The project is at the design and prototype stage. Nothing here is a playable game yet.
 
+What the gameplay docs describe is the demo we are building now, not the final direction of the game. The long-term technical direction is in [docs/tech-direction.md](docs/tech-direction.md), which has not been changed to match the demo.
+
 ## Where things are
 
 | What | Where |
