@@ -196,7 +196,7 @@
 
 做到這裡先停。下面是還沒做的事，照建議的順序排。
 
-這些事與等作者回答的問題都已建成 issue：[#16](https://github.com/pomodorozhong/vessel/issues/16) 反攻、[#17](https://github.com/pomodorozhong/vessel/issues/17) 規則問題、[#18](https://github.com/pomodorozhong/vessel/issues/18) 草稿畫面、[#19](https://github.com/pomodorozhong/vessel/issues/19) 文件、[#20](https://github.com/pomodorozhong/vessel/issues/20) 還沒做的草稿。
+還開著的 issue：[#18](https://github.com/pomodorozhong/vessel/issues/18) 草稿畫面、[#20](https://github.com/pomodorozhong/vessel/issues/20) 還沒做的草稿。反攻、規則問題與文件的三個 issue 已經隨玩法文件合併而關閉。
 
 | 編號 | 要做什麼 | 現況 |
 | --- | --- | --- |
@@ -207,7 +207,6 @@
 | G5 | 沒有人拿下的地區（石印顯示「空」）在地圖上的樣子 | 已修（2026-12-07）：實際看過，原本是整圈金色外圈，像剛開始倒計時的地區；改成灰色外圈、字變淡 |
 | G10 | 草稿跟上 2026-12-07 的決定 | 還沒做。草稿和文件不一樣的地方列在下面 |
 | G8 | 還沒做的草稿：中立任務（D6）、防守戰（D7） | 還沒做 |
-| G9 | 開 PR 合併玩法文件（E1） | 等作者說內容暫時正確 |
 
 草稿和文件不一樣的地方（G10）：
 
@@ -267,10 +266,7 @@
 
 ## E. 專案整理
 
-E1 在 [#19](https://github.com/pomodorozhong/vessel/issues/19)。
-
 | 代號 | 項目 | 說明 |
 | --- | --- | --- |
-| E1 | 開 PR 合併玩法文件 | 分支 `docs/game-design-v4` 已推送，還沒開 PR |
 | E3 | 把草稿分享給 pomodorozhong | 連結目前只有作者能開，要從頁面的分享選單開權限 |
 | E5 | GitHub 上的專案簡介 | 仍是「A 2.5D survival game」，是 pomodorozhong 的 repo 設定。現在做的是 DEMO、不是最終方向（作者 2026-12-07 說明），所以技術方向文件不改，只在 README 與玩法總覽標明是 DEMO |
