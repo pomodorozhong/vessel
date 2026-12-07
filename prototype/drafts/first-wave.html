@@ -1,0 +1,513 @@
+<title>vessel 第一波敵軍</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@600;900&family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<style>
+/* 版面：一個畫面的遊戲。戰場占滿畫面，倒計時是浮在天空的石板，狀態在上方角落，技能與兵力分配在下方，最底下是可收合的調整面板。單一深色主題。 */
+:root{
+  color-scheme:dark;
+  --night:#12161b;
+  --slab:#2a3038;
+  --line:#3b444f;
+  --text:#e8e4d8;
+  --soft:#a9b1ba;
+  --echo:#f0c468;       /* 殘響、源質 */
+  --ally:#6fb1ea;
+  --foe:#e2604c;
+  --hp:#7fc98a;
+  --display:"Noto Serif TC","Songti TC","PMingLiU",serif;
+  --body:"Noto Sans TC","Microsoft JhengHei","PingFang TC",sans-serif;
+}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--night);color:var(--text);font-family:var(--body);font-size:14px;display:flex;flex-direction:column;overflow:hidden}
+.bar{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.stage{position:relative;flex:1 1 auto;min-height:0;background:var(--night)}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#gl{filter:saturate(1.14) contrast(1.05)}
+#ui{touch-action:none;cursor:crosshair}
+.vignette{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,transparent 55%,rgba(10,14,20,.5) 100%)}
+.hudbox{position:absolute;pointer-events:none;text-shadow:0 1px 2px rgba(0,0,0,.7)}
+.tablet{top:12px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 26px 10px;background:linear-gradient(180deg,rgba(86,91,100,.82),rgba(52,57,66,.82));border:1px solid rgba(240,196,104,.55);border-radius:3px;box-shadow:0 6px 18px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.14)}
+.tablet small{font-size:11px;letter-spacing:.3em;color:var(--soft);padding-left:.3em}
+.tablet b{font-family:var(--display);font-weight:900;font-size:34px;line-height:1.05;color:var(--echo);font-variant-numeric:tabular-nums;letter-spacing:.04em}
+.tablet i{position:absolute;left:50%;top:100%;transform:translateX(-50%);margin-top:6px;font-style:normal;font-weight:700;font-size:13px;color:var(--foe);white-space:nowrap}
+.vitals{top:14px;left:max(14px,env(safe-area-inset-left,0px));width:min(200px,28vw);display:flex;flex-direction:column;gap:8px}
+.meter{display:flex;flex-direction:column;gap:3px}
+.meter span{display:flex;justify-content:space-between;font-size:12px;color:var(--text);font-variant-numeric:tabular-nums}
+.meter span b{font-weight:500}
+.track{height:8px;background:rgba(10,14,20,.6);border:1px solid rgba(0,0,0,.55);border-radius:2px;overflow:hidden}
+.track div{height:100%;width:0}
+#xpFill{background:var(--echo)}#hpFill{background:var(--hp)}
+.counts{top:14px;right:max(14px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;align-items:flex-end;gap:4px;font-size:13px;font-variant-numeric:tabular-nums}
+.counts b{font-weight:700;font-size:15px}.counts .a b{color:var(--ally)}.counts .f b{color:var(--foe)}.counts .t b{color:var(--echo)}
+.toast{position:absolute;left:50%;top:112px;transform:translateX(-50%);padding:6px 16px;background:rgba(18,22,27,.82);border:1px solid var(--echo);color:var(--echo);font-family:var(--display);font-weight:600;font-size:16px;border-radius:3px;pointer-events:none;white-space:nowrap}
+/* 技能：按鈕上的遮罩是冷卻 */
+.skill{bottom:14px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px}
+.skill button{pointer-events:auto}
+.skillbtn{position:relative;width:76px;height:76px;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:linear-gradient(180deg,#5a4a22,#3a3018);color:var(--echo);border:2px solid var(--echo);border-radius:6px;overflow:hidden;font-family:var(--display);font-size:20px}
+.skillbtn small{font-family:var(--body);font-size:11px;color:var(--text);font-weight:400}
+.skillbtn i{position:absolute;left:0;right:0;bottom:0;height:0;background:rgba(10,14,20,.78)}
+.skillbtn.cooling{border-color:var(--line);color:var(--soft)}
+.modebtn{padding:4px 10px;font-size:12px;font-weight:500;background:rgba(18,22,27,.8);color:var(--text);border:1px solid var(--line)}
+/* 兵力分配 */
+.army{bottom:14px;left:max(14px,env(safe-area-inset-left,0px));width:190px;pointer-events:auto;background:rgba(26,31,38,.84);border:1px solid var(--line);border-radius:4px;padding:8px 10px;text-shadow:none}
+.army summary{cursor:pointer;font-size:13px;font-weight:500}
+.army label{display:grid;grid-template-columns:3em 1fr 3em;align-items:center;gap:6px;font-size:12px;color:var(--soft);margin-top:6px}
+.army label b{color:var(--text);font-weight:500;text-align:right;font-variant-numeric:tabular-nums}
+.help{bottom:14px;right:max(14px,env(safe-area-inset-right,0px));font-size:12px;color:var(--text);text-align:right;line-height:1.7}
+.veil{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(18,22,27,.55);padding:16px;overflow:auto}
+.card{max-width:470px;width:100%;background:var(--slab);border:1px solid var(--line);border-top:3px solid var(--echo);padding:22px 24px;display:flex;flex-direction:column;gap:12px}
+.card h1{margin:0;font-family:var(--display);font-weight:900;font-size:26px;text-wrap:balance}
+.card p{margin:0;line-height:1.7;color:var(--text)}
+.card p.dim{color:var(--soft);font-size:13px}
+.card dl{margin:0;display:grid;grid-template-columns:1fr auto;gap:6px 16px;font-variant-numeric:tabular-nums}
+.card dt{color:var(--soft)}.card dd{margin:0;text-align:right;font-weight:500}
+kbd{font-family:var(--body);font-size:12px;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:1px 6px;background:var(--night)}
+button{font:inherit;font-weight:700;color:var(--night);background:var(--echo);border:0;border-radius:4px;padding:10px 18px;cursor:pointer}
+button.ghost{background:transparent;color:var(--text);border:1px solid var(--line);font-weight:500}
+button:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--ally);outline-offset:2px}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.tune{background:var(--slab);border-top:1px solid var(--line);padding-block:8px}
+.tune summary{cursor:pointer;color:var(--soft);font-size:13px}
+.tune summary b{color:var(--text);font-weight:500}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px 22px;padding-block:10px}
+.grid label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--soft)}
+.grid label span{display:flex;justify-content:space-between}
+.grid label span b{color:var(--text);font-weight:500;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--echo)}
+#copied{font-size:12px;color:var(--hp);align-self:center}
+@media (max-width:640px){.tablet b{font-size:26px}.tablet{padding:6px 14px 8px}.help{display:none}.army{width:150px}.skillbtn{width:64px;height:64px}.skill{left:auto;right:max(14px,env(safe-area-inset-right,0px));transform:none}}
+</style>
+
+<div class="stage" id="stage">
+  <canvas id="gl" aria-label="戰場"></canvas>
+  <div class="vignette"></div>
+  <canvas id="ui"></canvas>
+  <div class="hudbox tablet"><small>萬軍神歌</small><b id="clock">17:00</b><i id="delta"></i></div>
+  <div class="hudbox vitals">
+    <div class="meter"><span>神眷者 <b id="hpText">100</b></span><div class="track"><div id="hpFill"></div></div></div>
+    <div class="meter"><span>源質 <b id="lvText">等級 1</b></span><div class="track"><div id="xpFill"></div></div></div>
+  </div>
+  <div class="hudbox counts"><span class="a">己方 <b id="nAlly">0</b></span><span class="f">看得到的敵軍 <b id="nFoe">0</b></span><span class="t">祭壇 <b id="altarHp">300</b></span></div>
+  <details class="hudbox army" id="army">
+    <summary>兵力分配</summary>
+    <label>跟隨<input type="range" id="rFollow" min="0" max="10" value="10"><b id="rFollowV"></b></label>
+    <label>巡邏<input type="range" id="rPatrol" min="0" max="10" value="0"><b id="rPatrolV"></b></label>
+    <label>擴張<input type="range" id="rExpand" min="0" max="10" value="0"><b id="rExpandV"></b></label>
+    <label>防禦<input type="range" id="rDefend" min="0" max="10" value="0"><b id="rDefendV"></b></label>
+  </details>
+  <div class="hudbox skill">
+    <button class="skillbtn" id="skillBtn" aria-label="施放聖光"><span>聖光</span><small>空白鍵</small><i id="skillCd"></i></button>
+    <button class="modebtn" id="modeBtn"></button>
+  </div>
+  <div class="hudbox help"><kbd>Q</kbd> 換操作模式　<kbd>M</kbd> 靜音　<kbd>P</kbd> 暫停</div>
+  <div class="toast" id="toast" hidden></div>
+  <div class="veil" id="startVeil">
+    <div class="card">
+      <h1>跟著軍隊打第一波敵軍</h1>
+      <p>你是神眷者（金色，頭上有光環）。基本攻擊是自動的，軍隊（藍色）會照你分配的方式行動。敵軍（紅色）從東邊分三批過來，最後一批帶著敵方的神眷者。</p>
+      <p><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> 或方向鍵移動，也可以按住滑鼠或手指。<kbd>空白鍵</kbd> 放技能「聖光」：冷卻的 6 秒裡，倒計時會走三倍快。<kbd>Q</kbd> 切換技能的操作模式。</p>
+      <p>領地外面是暗的，敵軍要靠近你、你的兵或你的領地才看得到。左下角可以分配兵力：擴張會把領地往外推。</p>
+      <p class="dim">happy path 路徑一第 4 步的畫面草稿，也支援搖桿。鏡頭與模擬參數比照專案原型：2D 模擬、3D 繪製、固定角度的斜俯視、每秒 30 步。</p>
+      <div class="row"><button id="startBtn">開始</button></div>
+    </div>
+  </div>
+  <div class="veil" id="endVeil" hidden>
+    <div class="card">
+      <h1 id="endTitle"></h1>
+      <p id="endNote"></p>
+      <dl id="endStats"></dl>
+      <div class="row"><button id="againBtn">再來一次</button></div>
+    </div>
+  </div>
+  <div class="veil" id="failVeil" hidden><div class="card"><h1>這個瀏覽器畫不出 3D 畫面</h1><p>需要支援 WebGL 的瀏覽器，並且要能連上網路載入繪圖函式庫。</p></div></div>
+</div>
+
+<details class="tune bar" id="tune">
+  <summary><b>調整手感</b>　改完按「套用並重來」。覺得順手的數值可以複製給 Claude。</summary>
+  <div class="grid">
+    <label><span>神眷者移動速度 <b id="vSpeed"></b></span><input type="range" id="sSpeed" min="2.5" max="9" step="0.25" value="5"></label>
+    <label><span>攻擊間隔（秒） <b id="vRate"></b></span><input type="range" id="sRate" min="0.15" max="1.2" step="0.05" value="0.45"></label>
+    <label><span>攻擊距離 <b id="vRange"></b></span><input type="range" id="sRange" min="3" max="11" step="0.5" value="7"></label>
+    <label><span>己方兵力 <b id="vAllies"></b></span><input type="range" id="sAllies" min="0" max="60" step="2" value="24"></label>
+    <label><span>敵軍總數 <b id="vFoes"></b></span><input type="range" id="sFoes" min="12" max="150" step="6" value="42"></label>
+    <label><span>敵軍行軍速度 <b id="vFoeSpeed"></b></span><input type="range" id="sFoeSpeed" min="1" max="4" step="0.1" value="1.8"></label>
+    <label><span>技能冷卻（秒） <b id="vSkillCd"></b></span><input type="range" id="sSkillCd" min="2" max="15" step="0.5" value="6"></label>
+    <label><span>冷卻時倒計時幾倍快 <b id="vDrain"></b></span><input type="range" id="sDrain" min="1" max="6" step="0.5" value="3"></label>
+  </div>
+  <div class="row" style="padding-bottom:6px"><button id="applyBtn">套用並重來</button><button class="ghost" id="copyBtn">複製目前數值</button><span id="copied" hidden>已複製</span></div>
+</details>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(() => {
+const $ = (id) => document.getElementById(id);
+const stage = $('stage'), glc = $('gl'), uic = $('ui'), u2 = uic.getContext('2d');
+const css = getComputedStyle(document.documentElement);
+const COL = Object.fromEntries(['night','text','soft','echo','ally','foe','hp'].map((k) => [k, css.getPropertyValue('--' + k).trim()]));
+const FONT = css.getPropertyValue('--body');
+
+// ---- 比照專案原型的常數：世界 256 x 256、每秒 30 步、鏡頭距離 34、俯角 58 度、視角 40 度、Z 軸朝上
+const DT = 1 / 30, CAM_DIST = 34, CAM_PITCH = 58 * Math.PI / 180, CAM_FOV = 40;
+const ALTAR = { x: 58, y: 128 }, DOMAIN0 = 15, DOMAIN_MAX = 34, BOUNDS = { x0: 38, x1: 126, y0: 104, y1: 152 };
+const T0 = 17 * 60, MAXN = 256, MAXP = 800;
+const SKILL = { reach: 9, radius: 3.2, dmg: 26 };
+const C_ALLY = 0x5fa6e6, C_HERO = 0xf0b83c, C_FOE = [0xd9503f, 0xc8452f, 0xe2623f, 0xbd3d3d], C_BOSS = 0x8e1f2c, C_GOLD = 0xffd26a;
+const MODES = ['全自動', '手動施放', '全手動'], ROLES = ['Follow', 'Patrol', 'Expand', 'Defend'];
+
+const sliders = { speed: 'Speed', rate: 'Rate', range: 'Range', allies: 'Allies', foes: 'Foes', foeSpeed: 'FoeSpeed', skillCd: 'SkillCd', drain: 'Drain' };
+const read = () => Object.fromEntries(Object.entries(sliders).map(([k, id]) => [k, +$('s' + id).value]));
+const showValues = () => { for (const id of Object.values(sliders)) $('v' + id).textContent = $('s' + id).value; };
+let cfg = read(), G = null, running = false, paused = false, last = 0, acc = 0, vw = 1, vh = 1, wall = 0, mode = 1;
+const keys = new Set(); let pointer = null, hover = null, pad = { x: 0, y: 0, prev: [] };
+const parts = [], arcs = [], blasts = [];   // 純視覺的效果，不影響模擬
+
+// ---------------------------------------------------------------- 聲音（合成的短音，第一次按開始後才啟用）
+const AU = { ctx: null, mute: false, last: {} };
+function sfx(name) {
+  if (!AU.ctx || AU.mute) return; const now = AU.ctx.currentTime; if (now - (AU.last[name] || 0) < .045) return; AU.last[name] = now;
+  const tone = (f0, f1, dur, type, vol, at) => { const o = AU.ctx.createOscillator(), g = AU.ctx.createGain(), t = now + (at || 0); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur); o.connect(g); g.connect(AU.ctx.destination); o.start(t); o.stop(t + dur + .02); };
+  const noise = (dur, vol) => { const n = Math.floor(AU.ctx.sampleRate * dur), b = AU.ctx.createBuffer(1, n, AU.ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n); const s = AU.ctx.createBufferSource(), g = AU.ctx.createGain(); s.buffer = b; g.gain.value = vol; s.connect(g); g.connect(AU.ctx.destination); s.start(now); };
+  if (name === 'shot') tone(900, 420, .07, 'square', .025);
+  else if (name === 'hit') noise(.05, .05);
+  else if (name === 'die') tone(190, 60, .2, 'sine', .14);
+  else if (name === 'hurt') tone(140, 90, .12, 'sawtooth', .06);
+  else if (name === 'skill') { noise(.45, .16); tone(160, 40, .5, 'sine', .22); }
+  else if (name === 'horn') { tone(147, 147, .55, 'sawtooth', .07); tone(220, 220, .5, 'sawtooth', .05, .12); }
+  else if (name === 'level') { tone(523, 523, .12, 'triangle', .1); tone(659, 659, .12, 'triangle', .1, .1); tone(784, 784, .22, 'triangle', .1, .2); }
+}
+
+// ---------------------------------------------------------------- 模擬（2D，固定步長）
+function reset() {
+  cfg = read(); parts.length = arcs.length = blasts.length = 0;
+  G = { t: 0, clock: T0, altarHp: 300, level: 1, xp: 0, need: 20, kills: 0, armyKills: 0, lost: 0, essence: 0, casts: 0, burned: 0, domain: DOMAIN0, skillCd: 0,
+    p: { x: ALTAR.x + 4, y: ALTAR.y, ox: ALTAR.x + 4, oy: ALTAR.y, hp: 100, cd: 0, face: 0, flash: 0, rateMul: 1, lunge: 0, moved: false, ph: 0 },
+    allies: [], foes: [], shots: [], eshots: [], orbs: [], floats: [], batch: 0, nextBatch: 1.5, nextReinforce: 8, shake: 0, over: false, roleT: 0 };
+  for (let i = 0; i < cfg.allies; i++) addAlly(G.p.x + (Math.random() - .5) * 4, G.p.y + (Math.random() - .5) * 4);
+  assignRoles(); $('endVeil').hidden = true; toast('');
+}
+const unit = (x, y, hp, extra) => Object.assign({ x, y, ox: x, oy: y, hp, cd: Math.random(), flash: 0, face: 0, lunge: 0, moved: false, seen: true, ph: Math.random() * 6.283 }, extra);
+function addAlly(x, y) { G.allies.push(unit(x, y, 30, { role: 0, ri: 0, rn: 1 })); }
+// 依四條滑桿的比例，把兵分到四種行動方式
+function assignRoles() {
+  const w = ROLES.map((r) => +$('r' + r).value), sum = w.reduce((a, b) => a + b, 0) || 1, n = G ? G.allies.length : 0;
+  ROLES.forEach((r, i) => { $('r' + r + 'V').textContent = Math.round(w[i] / sum * 100) + '%'; });
+  if (!G) return; let k = 0;
+  const counts = w.map((v) => Math.round(v / sum * n)); counts[0] += n - counts.reduce((a, b) => a + b, 0);
+  counts.forEach((c, role) => { for (let i = 0; i < Math.max(0, c) && k < n; i++) { const a = G.allies[k++]; a.role = role; a.ri = i; a.rn = Math.max(1, c); } });
+  while (k < n) { const a = G.allies[k++]; a.role = 0; a.ri = k; a.rn = n; }
+}
+function spawnBatch() {
+  const n = Math.round(cfg.foes / 3);
+  for (let i = 0; i < n; i++) G.foes.push(unit(116 + Math.random() * 3, 119 + Math.random() * 18, 28, { face: Math.PI, tint: Math.floor(Math.random() * 4), max: 28 }));
+  G.batch++; sfx('horn');
+  if (G.batch === 3) { G.foes.push(unit(119, 128, 220, { face: Math.PI, tint: 0, max: 220, boss: true })); toast('敵軍第 3 批出現，敵方的神眷者來了'); }
+  else toast(`敵軍第 ${G.batch} 批出現`);
+}
+let toastT = 0;
+function toast(s) { const el = $('toast'); el.hidden = !s; el.textContent = s; toastT = s ? 2.8 : 0; }
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+function nearest(list, o, max) { let best = null, bd = max; for (const e of list) { const d = dist(e, o); if (d < bd) { bd = d; best = e; } } return best; }
+function go(o, tx, ty, sp) { const dx = tx - o.x, dy = ty - o.y, d = Math.hypot(dx, dy); if (d > .03) { const m = Math.min(sp * DT, d); o.x += dx / d * m; o.y += dy / d * m; o.face = Math.atan2(dy, dx); } return d; }
+function separate(list, r) { for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) { const a = list[i], b = list[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || .001; if (d < r) { const p = (r - d) / 2; a.x -= dx / d * p; a.y -= dy / d * p; b.x += dx / d * p; b.y += dy / d * p; } } }
+function sparks(x, y, z, col, n, power) { for (let i = 0; i < n && parts.length < MAXP; i++) { const a = Math.random() * 6.283, v = (1 + Math.random() * 3) * (power || 1); parts.push({ x, y, z, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: 2 + Math.random() * 4 * (power || 1), t: 0, life: .35 + Math.random() * .35, col }); } }
+function hit(o, dmg, col, hex) { o.hp -= dmg; o.flash = .12; G.floats.push({ x: o.x, y: o.y, t: 0, s: String(Math.round(dmg)), col }); sparks(o.x, o.y, .8, hex, 4); sfx(o === G.p ? 'hurt' : 'hit'); }
+function melee(a, target, dmg, col, hex) { a.cd = a.boss ? 1.1 : .85; a.lunge = .18; arcs.push({ x: a.x, y: a.y, face: a.face, t: 0, col: hex }); hit(target, dmg, col, hex); }
+
+// 技能「聖光」：落在一個點上的範圍傷害。三種模式只差在誰決定時機與落點
+function clusterTarget() { let best = null, bn = 0; for (const f of G.foes) { if (!f.seen || dist(f, G.p) > SKILL.reach) continue; let n = f.boss ? 4 : 1; for (const g of G.foes) if (g !== f && dist(f, g) < SKILL.radius) n++; if (n > bn) { bn = n; best = f; } } return best ? { x: best.x, y: best.y, n: bn } : null; }
+function cast(byPlayer) {
+  if (!running || paused || G.skillCd > 0) return;
+  const p = G.p; let t = null;
+  if (mode === 2) { const w = (hover && hover.w) || (pointer && pointer.w); if (w) { const d = Math.hypot(w.x - p.x, w.y - p.y), k = d > SKILL.reach ? SKILL.reach / d : 1; t = { x: p.x + (w.x - p.x) * k, y: p.y + (w.y - p.y) * k }; } }
+  if (!t) t = clusterTarget();
+  if (!t) { if (byPlayer) toast('附近沒有看得到的敵人'); return; }
+  for (const f of G.foes) if (dist(f, t) < SKILL.radius) { hit(f, SKILL.dmg, COL.echo, C_GOLD); f.by = 'p'; }
+  G.skillCd = cfg.skillCd; G.casts++; G.shake = .22; p.face = Math.atan2(t.y - p.y, t.x - p.x); p.lunge = .18;
+  blasts.push({ x: t.x, y: t.y, t: 0 }); sparks(t.x, t.y, .6, C_GOLD, 40, 1.6); sfx('skill');
+}
+
+function step() {
+  const p = G.p; G.t += DT;
+  p.ox = p.x; p.oy = p.y; for (const l of [G.allies, G.foes, G.shots, G.eshots, G.orbs]) for (const o of l) { o.ox = o.x; o.oy = o.y; }
+  // 倒計時：每秒少一秒，出兵不另外扣。技能冷卻期間是在吸收殘響，所以走得更快
+  const mult = G.skillCd > 0 ? cfg.drain : 1;
+  G.clock = Math.max(0, G.clock - DT * mult); G.burned += DT * (mult - 1); G.skillCd = Math.max(0, G.skillCd - DT);
+  if (G.batch < 3 && G.t >= G.nextBatch) { spawnBatch(); G.nextBatch = G.t + 14; }
+  if (G.t >= G.nextReinforce) { G.nextReinforce = G.t + 7; if (G.allies.length < cfg.allies) { for (let i = 0; i < 2; i++) addAlly(ALTAR.x + 2.6, ALTAR.y + (i ? .8 : -.8)); sparks(ALTAR.x + 2.6, ALTAR.y, .6, C_ALLY, 14); } }
+  if ((G.roleT -= DT) <= 0) { G.roleT = .5; assignRoles(); }
+  // 神眷者：W 是往畫面上方（世界的 +y）
+  let mx = 0, my = 0;
+  if (keys.has('w') || keys.has('arrowup')) my += 1; if (keys.has('s') || keys.has('arrowdown')) my -= 1;
+  if (keys.has('a') || keys.has('arrowleft')) mx -= 1; if (keys.has('d') || keys.has('arrowright')) mx += 1;
+  if (!mx && !my && (pad.x || pad.y)) { mx = pad.x; my = pad.y; }
+  if (mx || my) { const m = Math.max(1, Math.hypot(mx, my)); p.x += mx / m * cfg.speed * DT; p.y += my / m * cfg.speed * DT; p.face = Math.atan2(my, mx); }
+  else if (pointer && pointer.w && Math.hypot(pointer.w.x - p.x, pointer.w.y - p.y) > .3) go(p, pointer.w.x, pointer.w.y, cfg.speed);
+  p.x = Math.max(BOUNDS.x0, Math.min(BOUNDS.x1, p.x)); p.y = Math.max(BOUNDS.y0, Math.min(BOUNDS.y1, p.y));
+  p.cd -= DT; p.flash -= DT; p.lunge = Math.max(0, p.lunge - DT);
+  // 視野：領地內、神眷者附近、己方的兵附近才看得到敵人
+  for (const f of G.foes) { f.seen = dist(f, ALTAR) < G.domain + 1 || dist(f, p) < 10; if (!f.seen) for (const a of G.allies) if (dist(a, f) < 6.5) { f.seen = true; break; } }
+  const seen = G.foes.filter((f) => f.seen);
+  const tgt = nearest(seen, p, cfg.range);
+  if (tgt && p.cd <= 0) { p.cd = cfg.rate * p.rateMul; const a = Math.atan2(tgt.y - p.y, tgt.x - p.x); p.face = a; p.lunge = .12; G.shots.push({ x: p.x, y: p.y, ox: p.x, oy: p.y, vx: Math.cos(a) * 15, vy: Math.sin(a) * 15, t: 0 }); sfx('shot'); }
+  if (mode === 0 && G.skillCd <= 0) { const c = clusterTarget(); if (c && c.n >= 4) cast(false); }
+  for (const s of G.shots) { s.x += s.vx * DT; s.y += s.vy * DT; s.t += DT; const e = nearest(G.foes, s, .55); if (e) { hit(e, 12, COL.echo, C_GOLD); e.by = 'p'; s.t = 9; } }
+  G.shots = G.shots.filter((s) => s.t < .9);
+  for (const s of G.eshots) { s.x += s.vx * DT; s.y += s.vy * DT; s.t += DT; const e = nearest(G.allies, s, .5) || (dist(s, p) < .65 ? p : null); if (e) { hit(e, e === p ? 9 : 8, COL.foe, C_FOE[0]); if (e === p) G.shake = .18; s.t = 9; } }
+  G.eshots = G.eshots.filter((s) => s.t < 1.1);
+  // 己方軍隊：四種行動方式
+  let pushing = 0;
+  for (const a of G.allies) {
+    a.cd -= DT; a.flash -= DT; a.lunge = Math.max(0, a.lunge - DT);
+    let hx, hy, fight;
+    const e = nearest(seen, a, 5);
+    if (a.role === 0) { const ang = (a.ri * 2.399963) % 6.283, r = 1.2 + (a.ri % 5) * .42; hx = p.x + Math.cos(ang) * r; hy = p.y + Math.sin(ang) * r; fight = e && dist(e, p) < 9; }
+    else if (a.role === 1) { const ang = G.t * .22 + a.ri / a.rn * 6.283, r = G.domain * .66; hx = ALTAR.x + Math.cos(ang) * r; hy = ALTAR.y + Math.sin(ang) * r; fight = e && dist(e, ALTAR) < G.domain + 2; }
+    else if (a.role === 2) { const ang = (a.rn > 1 ? a.ri / (a.rn - 1) - .5 : 0) * 1.7, r = G.domain + .4; hx = ALTAR.x + Math.cos(ang) * r; hy = ALTAR.y + Math.sin(ang) * r; fight = !!e; if (!e && Math.hypot(a.x - hx, a.y - hy) < 1.5) pushing++; }
+    else { const ang = a.ri * 2.399963, r = 3.8 + (a.ri % 3) * .8; hx = ALTAR.x + Math.cos(ang) * r; hy = ALTAR.y + Math.sin(ang) * r; fight = e && dist(e, ALTAR) < 9; }
+    if (fight) { if (go(a, e.x, e.y, 3.8) < (e.boss ? 1.1 : .75) && a.cd <= 0) { melee(a, e, 5, COL.ally, C_ALLY); e.by = 'a'; } }
+    else go(a, hx, hy, 4.4);
+  }
+  G.domain = Math.min(DOMAIN_MAX, G.domain + pushing * .03 * DT);   // 擴張的兵站上邊界時，領地慢慢往外推
+  // 敵軍：往祭壇行軍，途中遇到人就打。敵方神眷者會停在遠處放箭
+  for (const f of G.foes) {
+    f.cd -= DT; f.flash -= DT; f.lunge = Math.max(0, f.lunge - DT);
+    const reach = f.boss ? 8 : 4.5;
+    let t = nearest(G.allies, f, reach); const dp = dist(f, p); if (dp < reach && (!t || dp < dist(f, t))) t = p;
+    if (f.boss) {
+      if (t) { f.face = Math.atan2(t.y - f.y, t.x - f.x); if (dist(f, t) > 6) go(f, t.x, t.y, 2.2); if (f.cd <= 0) { f.cd = 1.2; f.lunge = .18; G.eshots.push({ x: f.x, y: f.y, ox: f.x, oy: f.y, vx: Math.cos(f.face) * 11, vy: Math.sin(f.face) * 11, t: 0 }); sfx('shot'); } }
+      else if (dist(f, ALTAR) > 7) go(f, ALTAR.x, ALTAR.y, 2.2);
+      else if (f.cd <= 0) { f.cd = 1.2; f.lunge = .18; G.altarHp -= 12; G.shake = .12; sparks(ALTAR.x, ALTAR.y, 1.2, C_GOLD, 8); }
+    }
+    else if (t) { if (go(f, t.x, t.y, cfg.foeSpeed * 1.6) < .75 && f.cd <= 0) { melee(f, t, t === p ? 6 : 5, COL.foe, C_FOE[0]); if (t === p) G.shake = .18; } }
+    else if (dist(f, ALTAR) > 3.3) go(f, ALTAR.x, ALTAR.y, cfg.foeSpeed);
+    else if (f.cd <= 0) { f.cd = .9; f.lunge = .18; f.face = Math.atan2(ALTAR.y - f.y, ALTAR.x - f.x); G.altarHp -= 5; G.shake = .1; sparks(ALTAR.x, ALTAR.y, 1.2, C_GOLD, 5); }
+  }
+  separate(G.allies, .5); separate(G.foes, .62);
+  for (const l of [G.allies, G.foes, [p]]) for (const o of l) o.moved = Math.hypot(o.x - o.ox, o.y - o.oy) > .012;
+  G.foes = G.foes.filter((f) => {
+    if (f.hp > 0) return true; sfx('die');
+    sparks(f.x, f.y, .7, f.boss ? C_BOSS : C_FOE[f.tint], f.boss ? 70 : 16, f.boss ? 2 : 1.3);
+    for (let i = 0; i < (f.boss ? 10 : 1); i++) G.orbs.push({ x: f.x + (Math.random() - .5) * (f.boss ? 2 : 0), y: f.y + (Math.random() - .5) * (f.boss ? 2 : 0), ox: f.x, oy: f.y, t: -i * .03 });
+    if (f.boss) toast('敵方的神眷者倒下了');
+    if (f.by === 'p') G.kills++; else G.armyKills++; return false;
+  });
+  G.allies = G.allies.filter((a) => { if (a.hp > 0) return true; sparks(a.x, a.y, .7, C_ALLY, 12, 1.2); sfx('die'); G.lost++; return false; });
+  for (const o of G.orbs) { o.t += DT; if (o.t > .25) { go(o, p.x, p.y, 7 + o.t * 13); if (dist(o, p) < .5) { o.got = true; G.essence += 4; G.xp += 4; sparks(p.x, p.y, 1, C_GOLD, 2, .6); } } }
+  G.orbs = G.orbs.filter((o) => !o.got);
+  if (G.xp >= G.need) { G.xp -= G.need; G.level++; G.need = Math.round(G.need * 1.5); p.rateMul *= .9; sparks(p.x, p.y, 1, C_GOLD, 50, 1.8); sfx('level'); toast(`升到等級 ${G.level}：攻擊變快了`); }
+  for (const f of G.floats) f.t += DT; G.floats = G.floats.filter((f) => f.t < .7);
+  G.shake = Math.max(0, G.shake - DT);
+  if (toastT > 0 && (toastT -= DT) <= 0) toast('');
+  if (p.hp <= 0) end('神眷者陣亡', '自然神的神眷者不能繼任，這一局落敗。');
+  else if (G.altarHp <= 0) end('祭壇被摧毀', '敵軍打到了祭壇，這一局落敗。');
+  else if (G.clock <= 0) end('倒計時歸零', '地區的殘響耗盡了，這一局結束。');
+  else if (G.batch >= 3 && !G.foes.length) end('第一波打退了', '下一步是升級三選一，然後去庇護第一個聚落。');
+}
+const mmss = (s) => { s = Math.min(5999, Math.max(0, s)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(Math.floor(s % 60)).padStart(2, '0'); };
+function end(title, note) {
+  if (G.over) return; G.over = true; running = false;
+  $('endTitle').textContent = title; $('endNote').textContent = note;
+  const rows = [['用時', mmss(G.t)], ['倒計時剩下', mmss(G.clock)], ['放了幾次技能', G.casts], ['技能多扣掉的時間', Math.round(G.burned) + ' 秒'], ['神眷者擊殺', G.kills], ['軍隊擊殺', G.armyKills], ['己方陣亡', G.lost], ['拿到的源質', G.essence], ['等級', G.level], ['領地半徑', G.domain.toFixed(1)], ['祭壇', Math.max(0, G.altarHp) + ' / 300']];
+  $('endStats').innerHTML = rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('');
+  $('endVeil').hidden = false; $('againBtn').focus();
+}
+
+// ---------------------------------------------------------------- 繪製（3D：卡通三段明暗、描邊、陰影）
+let R = null;
+function initRender() {
+  const T = window.THREE; if (!T) throw new Error('no three');
+  const renderer = new T.WebGLRenderer({ canvas: glc, antialias: true });
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
+  const scene = new T.Scene();
+  const sky = document.createElement('canvas'); sky.width = 4; sky.height = 256; { const g = sky.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#5f9bd6'); gr.addColorStop(.6, '#b9d6ee'); gr.addColorStop(1, '#e8f1f6'); g.fillStyle = gr; g.fillRect(0, 0, 4, 256); }
+  scene.background = new T.CanvasTexture(sky); scene.fog = new T.Fog(0xd3e3ee, 52, 135);
+  const cam = new T.PerspectiveCamera(CAM_FOV, 1, 1, 400); cam.up.set(0, 0, 1);
+  scene.add(new T.HemisphereLight(0xdcebff, 0x6f8450, .8));
+  const sun = new T.DirectionalLight(0xfff0d0, .95); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -36, right: 36, top: 36, bottom: -36, near: 1, far: 170 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.bias = -.0006; scene.add(sun, sun.target);
+  const ramp = new T.DataTexture(new Uint8Array([118, 118, 118, 255, 190, 190, 190, 255, 255, 255, 255, 255]), 3, 1, T.RGBAFormat); ramp.minFilter = ramp.magFilter = T.NearestFilter; ramp.needsUpdate = true;
+  const toon = (color) => new T.MeshToonMaterial({ color, gradientMap: ramp });
+  const ink = new T.MeshBasicMaterial({ color: 0x1a1612, side: T.BackSide });
+  const glow = (color, opacity) => new T.MeshBasicMaterial({ color, transparent: true, opacity, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide });
+  // 貼在地面上的東西都不寫入深度，用 renderOrder 決定先後
+  const flat = (g, color, order, opacity, x, y, parent) => { const m = new T.Mesh(g, new T.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false })); m.position.set(x || 0, y || 0, order * .01); m.renderOrder = order; (parent || scene).add(m); return m; };
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  // 地面：畫出來的草地紋理
+  const gc = document.createElement('canvas'); gc.width = gc.height = 256; { const g = gc.getContext('2d'); g.fillStyle = '#6f9e48'; g.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 260; i++) { g.fillStyle = rnd() < .5 ? 'rgba(96,146,62,.35)' : 'rgba(138,178,84,.3)'; g.beginPath(); g.ellipse(rnd() * 256, rnd() * 256, 6 + rnd() * 22, 4 + rnd() * 14, rnd() * 3, 0, 6.283); g.fill(); }
+    g.lineWidth = 1.2; for (let i = 0; i < 520; i++) { const x = rnd() * 256, y = rnd() * 256; g.strokeStyle = rnd() < .5 ? 'rgba(54,104,44,.5)' : 'rgba(170,204,104,.5)'; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (rnd() - .5) * 3, y - 3 - rnd() * 4); g.stroke(); } }
+  const gt = new T.CanvasTexture(gc); gt.wrapS = gt.wrapT = T.RepeatWrapping; gt.repeat.set(22, 22); gt.anisotropy = 4;
+  const ground = new T.Mesh(new T.PlaneGeometry(256, 256), new T.MeshBasicMaterial({ map: gt })); ground.position.set(128, 128, 0); scene.add(ground);
+  flat(new T.PlaneGeometry(64, 4.2), 0xb7a476, 1, .5, ALTAR.x + 34, ALTAR.y);
+  // 領地：整組一起縮放。外面的暗色呼應迷霧，邊界是發光的虛線
+  const domain = new T.Group(); domain.position.set(ALTAR.x, ALTAR.y, 0); scene.add(domain);
+  flat(new T.RingGeometry(DOMAIN0, 400, 96, 1), 0x10202e, 2, .36, 0, 0, domain);
+  flat(new T.RingGeometry(DOMAIN0 - .7, DOMAIN0 + .7, 96), 0xfff0b8, 3, .16, 0, 0, domain);
+  for (let i = 0; i < 64; i++) flat(new T.RingGeometry(DOMAIN0 - .11, DOMAIN0 + .11, 3, 1, i / 64 * 6.283, 6.283 / 64 * .62), 0xfff3c4, 3, .95, 0, 0, domain);
+  const rangeRing = flat(new T.RingGeometry(.975, 1, 96), 0xffe9a8, 3, .45);
+  const heroRing = flat(new T.RingGeometry(.72, .9, 40), C_GOLD, 3, .8);
+  const aimRing = flat(new T.RingGeometry(.9, 1, 48), 0xffffff, 3, .85); aimRing.visible = false;
+  const blastRings = [0, 1, 2, 3].map(() => { const m = new T.Mesh(new T.CircleGeometry(1, 40), glow(0xffe08a, .7)); m.position.z = .06; m.renderOrder = 5; m.visible = false; scene.add(m); return m; });
+  const catcher = new T.Mesh(new T.PlaneGeometry(256, 256), new T.ShadowMaterial({ opacity: .34 })); catcher.material.depthWrite = false; catcher.position.set(128, 128, .045); catcher.renderOrder = 4; catcher.receiveShadow = true; scene.add(catcher);
+  // 草叢：立起來的小草，路上不長
+  const tuftG = new T.ConeGeometry(.07, .46, 3); tuftG.rotateX(Math.PI / 2);
+  const tufts = new T.InstancedMesh(tuftG, toon(0xffffff), 3200); tufts.instanceColor = new T.InstancedBufferAttribute(new Float32Array(3200 * 3), 3);
+  { const m4 = new T.Matrix4(), q = new T.Quaternion(), v = new T.Vector3(), s = new T.Vector3(), c = new T.Color(), ax = new T.Vector3(0, 0, 1); let n = 0;
+    while (n < 3200) { const x = 30 + rnd() * 106, y = 98 + rnd() * 60; if (x > ALTAR.x && Math.abs(y - ALTAR.y) < 2.4) continue; if (Math.hypot(x - ALTAR.x, y - ALTAR.y) < 3.4) continue; const k = .7 + rnd() * .9; q.setFromAxisAngle(ax, rnd() * 6.283); v.set(x, y, .23 * k); s.set(k, k, k); m4.compose(v, q, s); tufts.setMatrixAt(n, m4); tufts.setColorAt(n, c.setHSL(.26 + rnd() * .06, .5, .3 + rnd() * .14)); n++; } }
+  tufts.frustumCulled = false; scene.add(tufts);
+  // 小人：旋轉體，底部在 z = 0。己方瘦長，敵軍矮壯
+  const lathe = (pts) => { const g = new T.LatheGeometry(pts.map(([r, y]) => new T.Vector2(r, y)), 14); g.rotateX(Math.PI / 2); return g; };
+  const slim = lathe([[0, 0], [.3, 0], [.34, .25], [.25, .6], [.13, .72], [.2, .82], [.22, .95], [.14, 1.08], [0, 1.12]]);
+  const stout = lathe([[0, 0], [.4, 0], [.46, .28], [.4, .58], [.22, .7], [.27, .78], [.3, .9], [.2, 1.0], [0, 1.03]]);
+  const crowd = (geo) => { const body = new T.InstancedMesh(geo, toon(0xffffff), MAXN), line = new T.InstancedMesh(geo, ink, MAXN); body.instanceColor = new T.InstancedBufferAttribute(new Float32Array(MAXN * 3).fill(1), 3); body.castShadow = true; for (const m of [body, line]) { m.frustumCulled = false; m.count = 0; scene.add(m); } return { body, line }; };
+  const allies = crowd(slim), foes = crowd(stout);
+  const boltG = new T.SphereGeometry(.15, 8, 6); boltG.scale(2.8, .6, .6);
+  const bolts = (color) => { const m = new T.InstancedMesh(boltG, glow(color, .95), 128); m.frustumCulled = false; m.count = 0; scene.add(m); return m; };
+  const shots = bolts(0xfff0a0), eshots = bolts(0xff5a48);
+  const orbs = new T.InstancedMesh(new T.SphereGeometry(.16, 8, 6), glow(C_GOLD, .95), 256); orbs.frustumCulled = false; orbs.count = 0; scene.add(orbs);
+  const inst = (geo, mat, n) => { const m = new T.InstancedMesh(geo, mat, n); m.instanceColor = new T.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3); m.frustumCulled = false; m.count = 0; scene.add(m); return m; };
+  const pm = inst(new T.SphereGeometry(.09, 5, 4), new T.MeshBasicMaterial({ color: 0xffffff }), MAXP);
+  const arcM = inst(new T.RingGeometry(.45, .95, 10, 1, -.8, 1.6), glow(0xffffff, .85), 96);   // 近戰揮砍的弧光
+  // 神眷者與敵方神眷者的光環
+  const hero = new T.Mesh(slim, toon(C_HERO)), heroLine = new T.Mesh(slim, ink); hero.castShadow = true; scene.add(hero, heroLine);
+  const haloG = new T.TorusGeometry(.42, .055, 6, 24);
+  const halo = new T.Mesh(haloG, new T.MeshBasicMaterial({ color: 0xfff1b0 })), bossHalo = new T.Mesh(haloG, new T.MeshBasicMaterial({ color: 0xff4a3a })); bossHalo.visible = false; scene.add(halo, bossHalo);
+  // 帶描邊的靜態物件
+  const hull = (g, mat, x, y, z, s, rz) => { let first = null; for (const [m, k] of [[mat, 1], [ink, 1.07]]) { const o = new T.Mesh(g, m); o.position.set(x, y, z); o.scale.setScalar(s * k); o.rotation.z = rz || 0; if (!first) { o.castShadow = true; first = o; } scene.add(o); } return first; };
+  const cyl = (r1, r2, h, n) => { const g = new T.CylinderGeometry(r1, r2, h, n); g.rotateX(Math.PI / 2); return g; };
+  const stone = toon(0x9a9486), stone2 = toon(0xb3ad9e);
+  hull(cyl(2.5, 2.8, .5, 8), stone, ALTAR.x, ALTAR.y, .25, 1, Math.PI / 8);
+  hull(cyl(1.7, 1.9, .5, 8), stone2, ALTAR.x, ALTAR.y, .75, 1, Math.PI / 8);
+  const pil = cyl(.17, .22, 2.2, 6); for (const [dx, dy] of [[1.25, 1.25], [-1.25, 1.25], [1.25, -1.25], [-1.25, -1.25]]) hull(pil, stone2, ALTAR.x + dx, ALTAR.y + dy, 2.1, 1);
+  const core = new T.Mesh(new T.OctahedronGeometry(.62), new T.MeshBasicMaterial({ color: 0xffe08a })); scene.add(core);
+  const coreGlow = new T.Mesh(new T.SphereGeometry(1.25, 14, 10), glow(0xffc850, .3)); scene.add(coreGlow);
+  const trunkG = cyl(.16, .24, 1.3, 6), coneG = new T.ConeGeometry(1, 1.7, 7); coneG.rotateX(Math.PI / 2);
+  const rockG = new T.DodecahedronGeometry(1, 0), trunkM = toon(0x7a5a3c), leafM = [toon(0x3f8a44), toon(0x4f9a3e), toon(0x347a50)], rockM = toon(0x8f897c);
+  const tree = (x, y, s) => { const m = leafM[Math.floor(rnd() * 3)]; hull(trunkG, trunkM, x, y, .65 * s, s); hull(coneG, m, x, y, 1.85 * s, 1.1 * s, rnd() * 3); hull(coneG, m, x, y, 2.75 * s, .78 * s, rnd() * 3); };
+  for (let x = 34; x < 132; x += 3.4) for (const side of [-1, 1]) { const y = 128 + side * (11.5 + rnd() * 9), xx = x + (rnd() - .5) * 2.4; if (Math.hypot(xx - ALTAR.x, y - ALTAR.y) < 5) continue; if (rnd() < .78) tree(xx, y, .85 + rnd() * .6); else hull(rockG, rockM, xx, y, .4, .5 + rnd() * .7, rnd() * 3); }
+  for (let i = 0; i < 46; i++) tree(30 + rnd() * 108, 128 + (rnd() < .5 ? -1 : 1) * (22 + rnd() * 16), .9 + rnd() * .8);
+  for (let i = 0; i < 14; i++) { const x = 66 + rnd() * 56, y = 128 + (rnd() - .5) * 16; if (Math.abs(y - 128) < 3) continue; hull(rockG, rockM, x, y, .22, .22 + rnd() * .3, rnd() * 3); }
+  R = { T, renderer, scene, cam, sun, domain, allies, foes, shots, eshots, orbs, pm, arcM, hero, heroLine, halo, bossHalo, rangeRing, heroRing, aimRing, blastRings, core, coreGlow,
+    m4: new T.Matrix4(), q: new T.Quaternion(), q2: new T.Quaternion(), v: new T.Vector3(), s: new T.Vector3(), zAxis: new T.Vector3(0, 0, 1), yAxis: new T.Vector3(0, 1, 0), c: new T.Color(), ray: new T.Raycaster(), ground: new T.Plane(new T.Vector3(0, 0, 1), 0), ndc: new T.Vector2() };
+}
+const lerp = (a, b, t) => a + (b - a) * t;
+function put(mesh, i, x, y, z, face, s, tilt) { R.q.setFromAxisAngle(R.zAxis, face); if (tilt) R.q.multiply(R.q2.setFromAxisAngle(R.yAxis, tilt)); R.v.set(x, y, z); R.s.set(s, s, s); R.m4.compose(R.v, R.q, R.s); mesh.setMatrixAt(i, R.m4); }
+function project(x, y, z) { R.v.set(x, y, z).project(R.cam); return { x: (R.v.x * .5 + .5) * vw, y: (-R.v.y * .5 + .5) * vh, on: R.v.z < 1 && Math.abs(R.v.x) < 1.05 && Math.abs(R.v.y) < 1.05 }; }
+function toWorld(pt) { if (!pt) return; R.ndc.set(pt.x / vw * 2 - 1, -(pt.y / vh * 2 - 1)); R.ray.setFromCamera(R.ndc, R.cam); const w = R.ray.ray.intersectPlane(R.ground, R.v); pt.w = w ? { x: w.x, y: w.y } : null; }
+// 動作：走路時上下彈，出手時往前撲並前傾
+function pose(o, alpha, t) { const l = o.lunge > 0 ? Math.sin(Math.min(1, o.lunge / .18) * Math.PI) : 0; return { x: lerp(o.ox, o.x, alpha) + Math.cos(o.face) * l * .35, y: lerp(o.oy, o.y, alpha) + Math.sin(o.face) * l * .35, z: o.moved ? Math.abs(Math.sin(t * 11 + o.ph)) * .13 : 0, tilt: l * .55 + (o.moved ? .1 : 0) }; }
+
+function draw(alpha, dt) {
+  const p = G.p, t = wall, hp = pose(p, alpha, t), px = lerp(p.ox, p.x, alpha), py = lerp(p.oy, p.y, alpha);
+  const k = G.shake ? .25 : 0, cx = px + (Math.random() - .5) * k, cy = py + (Math.random() - .5) * k;
+  R.cam.position.set(cx, cy - CAM_DIST * Math.cos(CAM_PITCH), CAM_DIST * Math.sin(CAM_PITCH)); R.cam.lookAt(cx, cy, 0);
+  R.cam.updateMatrixWorld(); R.cam.updateProjectionMatrix();
+  R.sun.position.set(px - 28, py - 38, 62); R.sun.target.position.set(px, py, 0); R.sun.target.updateMatrixWorld();
+  toWorld(pointer); toWorld(hover);
+  const ds = G.domain / DOMAIN0; R.domain.scale.set(ds, ds, 1);
+  const crowd = (set, list, tint, scale) => {
+    list.forEach((o, i) => { const s = pose(o, alpha, t), sc = scale(o); put(set.body, i, s.x, s.y, s.z, o.face, sc, s.tilt); put(set.line, i, s.x, s.y, s.z - .03, o.face, sc * 1.09, s.tilt); set.body.setColorAt(i, R.c.set(o.flash > 0 ? 0xffffff : tint(o))); });
+    set.body.count = set.line.count = list.length; set.body.instanceMatrix.needsUpdate = set.line.instanceMatrix.needsUpdate = true; set.body.instanceColor.needsUpdate = true;
+  };
+  const seen = G.foes.filter((f) => f.seen), boss = seen.find((f) => f.boss);
+  crowd(R.allies, G.allies, () => C_ALLY, () => 1); crowd(R.foes, seen, (o) => o.boss ? C_BOSS : C_FOE[o.tint], (o) => o.boss ? 1.75 : 1.08);
+  R.bossHalo.visible = !!boss; if (boss) { const s = pose(boss, alpha, t); R.bossHalo.position.set(s.x, s.y, 2.25 + Math.sin(t * 3) * .05); R.bossHalo.rotation.z = -t * 1.5; R.bossHalo.scale.setScalar(1.25); }
+  const boltsOut = (mesh, list) => { list.forEach((o, i) => { if (i < 128) put(mesh, i, lerp(o.ox, o.x, alpha), lerp(o.oy, o.y, alpha), .8, Math.atan2(o.vy, o.vx), 1); }); mesh.count = Math.min(128, list.length); mesh.instanceMatrix.needsUpdate = true; };
+  boltsOut(R.shots, G.shots); boltsOut(R.eshots, G.eshots);
+  G.orbs.forEach((o, i) => { if (i < 256) put(R.orbs, i, lerp(o.ox, o.x, alpha), lerp(o.oy, o.y, alpha), .5 + Math.sin(t * 9 + i) * .12, 0, 1); }); R.orbs.count = Math.min(256, G.orbs.length); R.orbs.instanceMatrix.needsUpdate = true;
+  // 粒子、揮砍的弧光、技能的光圈
+  for (let i = parts.length - 1; i >= 0; i--) { const q = parts[i]; q.t += dt; if (q.t >= q.life) { parts[i] = parts[parts.length - 1]; parts.pop(); continue; } q.vz -= 14 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z = Math.max(.05, q.z + q.vz * dt); }
+  parts.forEach((q, i) => { put(R.pm, i, q.x, q.y, q.z, 0, 1 - q.t / q.life * .7); R.pm.setColorAt(i, R.c.set(q.col)); }); R.pm.count = parts.length; R.pm.instanceMatrix.needsUpdate = true; R.pm.instanceColor.needsUpdate = true;
+  for (let i = arcs.length - 1; i >= 0; i--) { arcs[i].t += dt; if (arcs[i].t > .16) arcs.splice(i, 1); }
+  arcs.forEach((a, i) => { if (i < 96) { put(R.arcM, i, a.x, a.y, .62, a.face, .7 + a.t * 5); R.arcM.setColorAt(i, R.c.set(a.col)); } }); R.arcM.count = Math.min(96, arcs.length); R.arcM.instanceMatrix.needsUpdate = true; R.arcM.instanceColor.needsUpdate = true;
+  for (let i = blasts.length - 1; i >= 0; i--) { blasts[i].t += dt; if (blasts[i].t > .4) blasts.splice(i, 1); }
+  R.blastRings.forEach((m, i) => { const b = blasts[i]; m.visible = !!b; if (b) { const u = b.t / .4; m.position.set(b.x, b.y, .06); m.scale.setScalar(SKILL.radius * (.3 + u * .8)); m.material.opacity = .75 * (1 - u); } });
+  // 全手動時，在游標位置顯示技能的落點
+  const aim = mode === 2 && hover && hover.w && G.skillCd <= 0 && running; R.aimRing.visible = !!aim;
+  if (aim) { const d = Math.hypot(hover.w.x - px, hover.w.y - py), kk = d > SKILL.reach ? SKILL.reach / d : 1; R.aimRing.position.set(px + (hover.w.x - px) * kk, py + (hover.w.y - py) * kk, .03); R.aimRing.scale.setScalar(SKILL.radius); }
+  for (const [m, s, dz] of [[R.hero, 1.5, 0], [R.heroLine, 1.61, -.04]]) { R.q.setFromAxisAngle(R.zAxis, p.face); R.q.multiply(R.q2.setFromAxisAngle(R.yAxis, hp.tilt)); m.quaternion.copy(R.q); m.position.set(hp.x, hp.y, hp.z + dz); m.scale.setScalar(s); }
+  R.hero.material.color.set(p.flash > 0 ? 0xffffff : C_HERO);
+  R.halo.position.set(hp.x, hp.y, hp.z + 2.05 + Math.sin(t * 3) * .05); R.halo.rotation.z = t * 1.5;
+  R.heroRing.position.set(px, py, .03); R.heroRing.scale.setScalar(1.25 + Math.sin(t * 4) * .06);
+  R.rangeRing.position.set(px, py, .03); R.rangeRing.scale.setScalar(cfg.range);
+  R.core.position.set(ALTAR.x, ALTAR.y, 2.35 + Math.sin(t * 2) * .12); R.core.rotation.z = t * .9; R.coreGlow.position.copy(R.core.position); R.coreGlow.scale.setScalar(1 + Math.sin(t * 3) * .08);
+  R.renderer.render(R.scene, R.cam);
+  // 疊在上面的 2D：血條、傷害數字、標籤、指向畫面外敵軍的箭頭
+  u2.clearRect(0, 0, vw, vh); u2.textAlign = 'center'; u2.lineJoin = 'round'; u2.lineWidth = 4; u2.strokeStyle = 'rgba(12,14,18,.9)';
+  for (const f of seen) if (f.hp < f.max || f.boss) { const s = project(lerp(f.ox, f.x, alpha), lerp(f.oy, f.y, alpha), f.boss ? 2.7 : 1.45); if (!s.on) continue; const w = f.boss ? 70 : 26; u2.fillStyle = 'rgba(12,14,18,.9)'; u2.fillRect(s.x - w / 2 - 1, s.y - 4, w + 2, 6); u2.fillStyle = COL.foe; u2.fillRect(s.x - w / 2, s.y - 3, w * Math.max(0, f.hp) / f.max, 4); if (f.boss) { u2.font = '700 13px ' + FONT; u2.strokeText('敵方神眷者', s.x, s.y - 9); u2.fillStyle = COL.text; u2.fillText('敵方神眷者', s.x, s.y - 9); } }
+  for (const f of G.floats) { const s = project(f.x, f.y, 1.5 + f.t * 1.8), big = f.t < .12 ? 1.35 : 1; u2.font = `700 ${Math.round(17 * big)}px ${FONT}`; u2.globalAlpha = Math.min(1, (1 - f.t / .7) * 1.6); u2.strokeText(f.s, s.x, s.y); u2.fillStyle = f.col; u2.fillText(f.s, s.x, s.y); } u2.globalAlpha = 1;
+  u2.font = '700 14px ' + FONT; const a = project(ALTAR.x, ALTAR.y, 4); if (a.on) { u2.strokeText('祭壇', a.x, a.y); u2.fillStyle = COL.echo; u2.fillText('祭壇', a.x, a.y); }
+  const d = project(ALTAR.x, ALTAR.y + G.domain, 0); if (d.on) { u2.strokeText('己方領地', d.x, d.y + 22); u2.fillStyle = COL.text; u2.fillText('己方領地', d.x, d.y + 22); }
+  let far = null, fd = 1e9; for (const f of seen) { const s = project(f.x, f.y, .6); if (!s.on) { const dd = dist(f, p); if (dd < fd) { fd = dd; far = f; } } }
+  if (far) { const s = project(far.x, far.y, .6), ang = Math.atan2(s.y - vh / 2, s.x - vw / 2), r = Math.min(vw, vh) / 2 - 30; u2.save(); u2.translate(vw / 2 + Math.cos(ang) * r, vh / 2 + Math.sin(ang) * r); u2.rotate(ang); u2.fillStyle = COL.foe; u2.lineWidth = 3; u2.beginPath(); u2.moveTo(15, 0); u2.lineTo(-9, -10); u2.lineTo(-9, 10); u2.closePath(); u2.stroke(); u2.fill(); u2.restore(); }
+  // 石板、狀態與技能按鈕
+  $('clock').textContent = mmss(G.clock);
+  $('delta').textContent = G.skillCd > 0 && cfg.drain > 1 ? `▼ 技能冷卻中，倒計時 ${cfg.drain} 倍快` : '';
+  $('lvText').textContent = `等級 ${G.level}　${G.xp} / ${G.need}`; $('xpFill').style.width = (100 * G.xp / G.need) + '%';
+  $('hpText').textContent = Math.max(0, Math.round(p.hp)); $('hpFill').style.width = Math.max(0, p.hp) + '%';
+  $('nAlly').textContent = G.allies.length; $('nFoe').textContent = seen.length; $('altarHp').textContent = Math.max(0, G.altarHp);
+  $('skillCd').style.height = (100 * G.skillCd / cfg.skillCd) + '%'; $('skillBtn').classList.toggle('cooling', G.skillCd > 0);
+}
+// 搖桿：左類比移動，A 放技能，X 換模式，Start 暫停
+function pollPad() {
+  pad.x = pad.y = 0; const gp = navigator.getGamepads ? [...navigator.getGamepads()].find((g) => g && g.mapping === 'standard') : null; if (!gp) return;
+  const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0; if (Math.hypot(ax, ay) > .2) { pad.x = ax; pad.y = -ay; }
+  if (gp.buttons[14] && gp.buttons[14].pressed) pad.x = -1; if (gp.buttons[15] && gp.buttons[15].pressed) pad.x = 1;
+  if (gp.buttons[12] && gp.buttons[12].pressed) pad.y = 1; if (gp.buttons[13] && gp.buttons[13].pressed) pad.y = -1;
+  const edge = (i) => { const now = !!(gp.buttons[i] && gp.buttons[i].pressed), was = pad.prev[i]; pad.prev[i] = now; return now && !was; };
+  if (edge(0)) { if (running) cast(true); else if (!$('startVeil').hidden || !$('endVeil').hidden) start(); }
+  if (edge(2)) cycleMode(); if (edge(9)) togglePause();
+}
+function frame(ts) {
+  const dt = Math.min(.1, (ts - last) / 1000 || 0); last = ts; pollPad(); const live = running && !paused;
+  if (live) { wall += dt; acc += dt; let n = 0; while (acc >= DT && n < 5 && running) { step(); acc -= DT; n++; } if (n >= 5) acc = 0; }
+  draw(live ? Math.min(1, acc / DT) : 1, live ? dt : 0); requestAnimationFrame(frame);
+}
+function resize() {
+  const r = stage.getBoundingClientRect(), d = Math.min(2, window.devicePixelRatio || 1); vw = Math.max(1, r.width); vh = Math.max(1, r.height);
+  uic.width = vw * d; uic.height = vh * d; u2.setTransform(d, 0, 0, d, 0, 0);
+  if (R) { R.renderer.setPixelRatio(d); R.renderer.setSize(vw, vh, false); R.cam.aspect = vw / vh; R.cam.updateProjectionMatrix(); }
+}
+function start() {
+  if (!AU.ctx) { try { AU.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { AU.ctx = null; } }
+  if (AU.ctx && AU.ctx.state === 'suspended') AU.ctx.resume();
+  reset(); acc = 0; running = true; paused = false; $('startVeil').hidden = true;
+}
+function cycleMode() { mode = (mode + 1) % 3; $('modeBtn').textContent = '模式：' + MODES[mode]; if (running) toast('技能改成' + MODES[mode]); }
+function togglePause() { if (!running) return; paused = !paused; toast(paused ? '暫停中，按 P 繼續' : ''); if (paused) toastT = 1e9; }
+
+addEventListener('keydown', (e) => {
+  const k = e.key.toLowerCase(), tag = (e.target.tagName || '').toLowerCase();
+  if (['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(k)) { keys.add(k); if (running && tag !== 'input') e.preventDefault(); }
+  if (e.repeat) return;
+  if (k === ' ' && running) { e.preventDefault(); cast(true); }
+  else if (k === 'q') cycleMode(); else if (k === 'p') togglePause();
+  else if (k === 'm') { AU.mute = !AU.mute; toast(AU.mute ? '已靜音' : '聲音開啟'); }
+});
+addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
+addEventListener('blur', () => keys.clear());
+const pt = (e) => { const r = uic.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top, w: null }; };
+uic.addEventListener('pointerdown', (e) => { pointer = pt(e); hover = pt(e); uic.setPointerCapture(e.pointerId); });
+uic.addEventListener('pointermove', (e) => { hover = pt(e); if (pointer) pointer = pt(e); });
+uic.addEventListener('pointerup', () => { pointer = null; }); uic.addEventListener('pointercancel', () => { pointer = null; });
+uic.addEventListener('pointerleave', () => { hover = null; });
+uic.addEventListener('contextmenu', (e) => { e.preventDefault(); cast(true); });
+$('startBtn').onclick = start; $('againBtn').onclick = start; $('applyBtn').onclick = start;
+$('skillBtn').onclick = () => cast(true); $('modeBtn').onclick = cycleMode;
+for (const id of Object.values(sliders)) $('s' + id).addEventListener('input', showValues);
+for (const r of ROLES) $('r' + r).addEventListener('input', assignRoles);
+$('copyBtn').onclick = () => {
+  const v = read(), w = ROLES.map((r) => $('r' + r + 'V').textContent);
+  const s = `移動速度 ${v.speed}、攻擊間隔 ${v.rate} 秒、攻擊距離 ${v.range}、己方兵力 ${v.allies}、敵軍總數 ${v.foes}、敵軍行軍速度 ${v.foeSpeed}、技能冷卻 ${v.skillCd} 秒、冷卻時倒計時 ${v.drain} 倍快、技能模式 ${MODES[mode]}、兵力分配 跟隨 ${w[0]} 巡邏 ${w[1]} 擴張 ${w[2]} 防禦 ${w[3]}`;
+  const done = () => { $('copied').hidden = false; $('copied').textContent = '已複製'; setTimeout(() => { $('copied').hidden = true; }, 1800); };
+  const fallback = () => { $('copied').hidden = false; $('copied').textContent = s; };
+  try { navigator.clipboard.writeText(s).then(done, fallback); } catch (e) { fallback(); }
+};
+showValues(); mode = 0; cycleMode();
+try { initRender(); } catch (e) { $('startVeil').hidden = true; $('failVeil').hidden = false; return; }
+if (window.innerWidth > 760) $('army').open = true;
+new ResizeObserver(resize).observe(stage); $('tune').addEventListener('toggle', resize);
+resize(); reset(); requestAnimationFrame(frame);
+})();
+</script>
