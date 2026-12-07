@@ -1,7 +1,7 @@
 // 反攻實際發生了幾次：直接跑草稿的 SIM，數玩家收到的反攻通知、丟了幾塊，以及神明之間的反攻
 const fs=require('fs');const src=fs.readFileSync(process.argv[2],'utf8');
 const SIM=new Function(src.match(/\/\/SIM-START([\s\S]*?)\/\/SIM-END/)[1]+';return SIM;')();
-const cfg={clockMin:15,clockMax:20,aiRate:1,myRate:2.2,early:true};
+const cfg={clockMin:20,clockMax:30,aiRate:1,myRate:2.2,early:true,pace:1};
 const pct=(a,b)=>b?Math.round(a/b*100)+'%':'-';
 for(const [label,min,pickLate,built] of [['每局 5 分鐘拆祭壇，有經營',5,true,true],['每局 5 分鐘拆祭壇，空城',5,true,false],['每局 2 分鐘拆祭壇，有經營',2,false,true],['每局 2 分鐘拆祭壇，空城',2,false,false]]){
  const N=300;let full=0,fullLost=0,caps=0,elig=0,none=0,cnt=0,lost=0,T=0,overlap=0,ai=0,aiLost=0,gaps=[],per=[],odds=0;
