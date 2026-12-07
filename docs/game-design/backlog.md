@@ -8,7 +8,9 @@
 
 ## A. 規則：還沒決定的
 
-已經整理成題目、等作者回答的八項，在 [README.md](README.md) 的「待討論與待抉擇」。下面是那張表以外、後來才冒出來的：
+已經整理成題目、等作者回答的項目，在 [README.md](README.md) 的「待討論與待抉擇」。其中和世界地圖無關的各有一個 issue：[#21](https://github.com/pomodorozhong/vessel/issues/21) 性質有哪幾種、[#22](https://github.com/pomodorozhong/vessel/issues/22) 性質什麼時候決定、[#23](https://github.com/pomodorozhong/vessel/issues/23) 拒絕中立任務、[#24](https://github.com/pomodorozhong/vessel/issues/24) 歸零拿到的地區、[#26](https://github.com/pomodorozhong/vessel/issues/26) 其他地區的勝者、[#27](https://github.com/pomodorozhong/vessel/issues/27) 繼任的細節、[#28](https://github.com/pomodorozhong/vessel/issues/28) 中途出局的貨幣。和世界地圖有關的都在 [#17](https://github.com/pomodorozhong/vessel/issues/17)。
+
+下面是那張表以外、後來才冒出來的，對應 [#29](https://github.com/pomodorozhong/vessel/issues/29) 到 [#33](https://github.com/pomodorozhong/vessel/issues/33)：
 
 | 代號 | 項目 | 要決定的事 | 從哪裡來 |
 | --- | --- | --- | --- |
@@ -22,7 +24,7 @@
 
 草稿在 <https://claude.ai/artifact/N3LzLBgEuwTpVzUqw3faMw>，對應 happy path 路徑一的第 4 步。
 
-下面十五項在第三版都先做了一輪，等作者看過之後挑：留著、收斂，還是拿掉。
+下面十五項在第三版都先做了一輪，等作者看過之後挑：留著、收斂，還是拿掉。挑選的結果記在 [#36](https://github.com/pomodorozhong/vessel/issues/36)。
 
 | 代號 | 項目 | 現在的做法 | 狀態 |
 | --- | --- | --- | --- |
@@ -58,7 +60,7 @@
 
 ## C. 畫面草稿「第一波敵軍」：玩起來的感覺
 
-要作者玩過才能回答的問題：
+要作者玩過才能回答的問題，記在 [#34](https://github.com/pomodorozhong/vessel/issues/34)：
 
 | 代號 | 問題 |
 | --- | --- |
@@ -105,7 +107,7 @@
 | 開局直衝對方祭壇 | 1.8 分鐘打掉，但神眷者只剩 10 點生命、兵幾乎死光 |
 | 庇護兩個聚落、蓋奇觀、轉化 | 5.6 分鐘倒計時歸零，收穫明顯高過對方 |
 
-要作者玩過才能回答的問題：
+要作者玩過才能回答的問題，記在 [#35](https://github.com/pomodorozhong/vessel/issues/35)：
 
 | 代號 | 問題 |
 | --- | --- |
@@ -126,7 +128,7 @@
 
 | 代號 | 項目 | 說明 |
 | --- | --- | --- |
-| D8 | 搬到專案真正的引擎上 | 草稿只是比照原型的鏡頭與參數，用現成的函式庫畫。要在 Rust 模擬與 WebGPU 繪製上做同一個場景，得先替模擬加上己方軍隊、祭壇與分批出兵 |
+| D8 | 搬到專案真正的引擎上 | 草稿只是比照原型的鏡頭與參數，用現成的函式庫畫。要在 Rust 模擬與 WebGPU 繪製上做同一個場景，得先替模擬加上己方軍隊、祭壇與分批出兵。見 [#40](https://github.com/pomodorozhong/vessel/issues/40) |
 
 ## F. 畫面草稿「世界地圖」
 
@@ -251,6 +253,8 @@
 等作者回答的問題，都在上面的表裡：F11、F20、F23、F25、F26、F30、F31、F33、F34、F35、F38、F39、F40。
 
 ## E. 專案整理
+
+E1 與 E2 在 [#19](https://github.com/pomodorozhong/vessel/issues/19)，E4 與 E5 在 [#42](https://github.com/pomodorozhong/vessel/issues/42)。
 
 | 代號 | 項目 | 說明 |
 | --- | --- | --- |
