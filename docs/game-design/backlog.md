@@ -211,6 +211,8 @@
 
 做到這裡先停。下面是還沒做的事，照建議的順序排。
 
+這些事與等作者回答的問題都已建成 issue：[#16](https://github.com/pomodorozhong/vessel/issues/16) 反攻、[#17](https://github.com/pomodorozhong/vessel/issues/17) 規則問題、[#18](https://github.com/pomodorozhong/vessel/issues/18) 草稿畫面、[#19](https://github.com/pomodorozhong/vessel/issues/19) 文件、[#20](https://github.com/pomodorozhong/vessel/issues/20) 還沒做的草稿。
+
 | 編號 | 要做什麼 | 現況 |
 | --- | --- | --- |
 | G1 | 新拿下的地區五分鐘內還可以打，包含敵人來反攻（作者 2026-12-04 決定）。把反攻做進草稿並跑模擬 | 流程草案見下面，等作者確認 |
