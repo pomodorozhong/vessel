@@ -1,0 +1,717 @@
+<title>vessel 世界地圖</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@600;900&family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<style>
+/* 版面：左邊是世界地圖，每個地區是一枚圓形的石印，外圈是它的倒計時；天空正中央的石板顯示全域殘響。右邊是面板：自己的狀態、選中的地區、結束順序、對手。最底下是可收合的調整面板。單一深色主題，沿用另外兩份草稿的顏色。 */
+:root{
+  color-scheme:dark;
+  --night:#12161b;
+  --slab:#2a3038;
+  --line:#3b444f;
+  --land:#27352f;
+  --text:#e8e4d8;
+  --soft:#a9b1ba;
+  --echo:#f0c468;       /* 殘響、源質、倒計時 */
+  --faith:#9ad8d0;      /* 信仰之力 */
+  --ally:#6fb1ea;       /* 你的地盤 */
+  --foe:#e2604c;
+  --hp:#7fc98a;
+  --r0:#e2604c;--r1:#e09a4a;--r2:#b08ae0;--r3:#d77aa6;   /* 四位對手 */
+  --display:"Noto Serif TC","Songti TC","PMingLiU",serif;
+  --body:"Noto Sans TC","Microsoft JhengHei","PingFang TC",sans-serif;
+}
+[hidden]{display:none!important}
+button:disabled{opacity:.45;cursor:not-allowed}
+html,body{height:100%;margin:0}
+body{background:var(--night);color:var(--text);font-family:var(--body);font-size:14px;display:flex;flex-direction:column}
+.bar{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.app{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 350px}
+.stage{position:relative;min-width:0;min-height:0;overflow:hidden;background:radial-gradient(ellipse at 50% 40%,#1b2530 0%,var(--night) 75%)}
+.map{position:absolute;top:104px;bottom:72px;left:max(48px,env(safe-area-inset-left,0px));right:48px}
+.map svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.map .blob{fill:var(--land);transition:fill .5s}
+.map line.held{stroke:var(--oc);stroke-opacity:.9;stroke-width:4;stroke-dasharray:none}
+.power{display:flex;gap:2px;margin-top:5px}
+.power i{width:13px;height:7px;border-radius:1px;background:rgba(10,14,20,.6);transition:background .4s}
+.tablet em{font-style:normal;font-size:11px;color:var(--soft)}
+.map line{stroke:var(--soft);stroke-opacity:.35;stroke-width:1.5;stroke-dasharray:5 6;vector-effect:non-scaling-stroke}
+.tablet{position:absolute;top:12px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 26px 10px;background:linear-gradient(180deg,rgba(86,91,100,.82),rgba(52,57,66,.82));border:1px solid rgba(240,196,104,.55);border-radius:3px;box-shadow:0 6px 18px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.14);white-space:nowrap}
+.tablet small{font-size:11px;letter-spacing:.3em;color:var(--soft);padding-left:.3em}
+.tablet b{font-family:var(--display);font-weight:900;font-size:30px;line-height:1.05;color:var(--echo);font-variant-numeric:tabular-nums;letter-spacing:.04em}
+.tablet i{font-style:normal;font-size:12px;color:var(--text);font-variant-numeric:tabular-nums}
+/* 地區：圓形石印 */
+.node{--f:1;--ring:var(--echo);--fill:var(--slab);position:absolute;width:70px;height:70px;margin:-35px 0 0 -35px;padding:0;border:0;border-radius:50%;cursor:pointer;color:var(--text);font:inherit;background:conic-gradient(var(--ring) calc(var(--f)*1turn),rgba(10,14,20,.75) 0);box-shadow:0 4px 12px rgba(0,0,0,.45)}
+.node::before{content:"";position:absolute;inset:5px;border-radius:50%;background:var(--fill)}
+.node>*{position:relative}
+.node .t{display:block;font-weight:700;font-size:15px;font-variant-numeric:tabular-nums;line-height:1.1}
+.node .n{position:absolute;left:50%;top:100%;transform:translateX(-50%);margin-top:4px;font-size:12px;white-space:nowrap;text-shadow:0 1px 2px #000;display:flex;flex-direction:column;align-items:center;gap:2px}
+.node .tag{font-size:11px;font-weight:700;padding:0 6px;border-radius:2px;background:var(--night);border:1px solid currentColor}
+.node .dots{position:absolute;left:50%;top:-5px;transform:translateX(-50%);display:flex;gap:3px}
+.node .dots i{width:10px;height:10px;border-radius:50%;border:2px solid var(--night)}
+.node.done{--f:1;cursor:pointer}
+.node.done .t{font-family:var(--display);font-size:22px}
+.node.mine{--ring:var(--ally);--fill:#1d3a55}
+.node.rival{--ring:var(--rc);--fill:color-mix(in srgb,var(--rc) 30%,var(--slab))}
+.node.none{--ring:rgba(150,156,166,.4);--fill:rgba(28,32,40,.9);box-shadow:none}
+.node.none .t{color:var(--soft);opacity:.8}
+.node.none .nm{opacity:.7}
+.node.sel{outline:2px solid var(--text);outline-offset:3px}
+.node.warn{--ring:var(--foe)}
+.node.warn .tag{color:var(--foe)}
+.node.hint .tag{color:var(--hp)}
+.node.pick .tag{color:var(--ally)}
+.node.mine .tag{color:var(--ally)}
+.node.pick{animation:pulse 1.4s ease-in-out infinite}
+.node.dim{opacity:.45}
+.node.pop{animation:pop .5s ease-out}
+@keyframes pulse{50%{box-shadow:0 0 0 7px rgba(111,177,234,.3)}}
+@keyframes pop{0%{transform:scale(1.35)}100%{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.node.pick,.node.pop{animation:none}}
+.legend{position:absolute;left:max(14px,env(safe-area-inset-left,0px));bottom:10px;right:14px;display:flex;gap:4px 10px;flex-wrap:wrap;font-size:12px;color:var(--soft)}
+.legend span{display:flex;align-items:center;gap:4px}
+.legend b{font-size:10px;font-weight:700;color:var(--foe)}
+.legend .dim{opacity:.7}
+.legend i{width:10px;height:10px;border-radius:50%;display:inline-block}
+/* 右邊的面板 */
+.panel{min-height:0;overflow:auto;background:var(--slab);border-left:1px solid var(--line);padding-block:14px;display:flex;flex-direction:column;gap:16px}
+.panel section{display:flex;flex-direction:column;gap:8px;min-width:0}
+.panel h2{margin:0;font-family:var(--display);font-weight:900;font-size:20px;text-wrap:balance;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.panel h3{margin:0;font-size:12px;font-weight:500;letter-spacing:.15em;color:var(--soft)}
+.panel p{margin:0;line-height:1.7}
+.dim{color:var(--soft);font-size:13px}
+.chip{font-family:var(--body);font-size:11px;font-weight:700;padding:1px 7px;border-radius:2px;border:1px solid currentColor;color:var(--soft)}
+.chip.a{color:var(--ally)}.chip.f{color:var(--foe)}.chip.e{color:var(--echo)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.stats div{display:flex;flex-direction:column;gap:2px;min-width:0}
+.stats small{font-size:11px;color:var(--soft)}
+.stats b{font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}
+.stats .e b{color:var(--echo)}.stats .f b{color:var(--faith)}.stats .a b{color:var(--ally)}
+dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:5px 14px;font-variant-numeric:tabular-nums}
+dt{color:var(--soft);font-size:13px}dd{margin:0;text-align:right;font-weight:500;min-width:0}
+.banner{border:1px solid var(--foe);border-left-width:3px;padding:8px 10px;color:var(--text);line-height:1.6}
+.order{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.order button{width:100%;display:grid;grid-template-columns:4.5em 1fr 3.6em;align-items:center;gap:8px;padding:5px 8px;background:var(--night);color:var(--text);border:1px solid transparent;border-radius:3px;font-weight:400;font-size:13px;text-align:left}
+.order button.sel{border-color:var(--text)}
+.order button.warn b{color:var(--foe)}
+.order .track{height:6px;background:rgba(0,0,0,.5);border-radius:2px;overflow:hidden}
+.order .track i{display:block;height:100%;background:var(--echo)}
+.order button.warn .track i{background:var(--foe)}
+.order b{font-weight:500;text-align:right;font-variant-numeric:tabular-nums}
+.rivals{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+.rivals td{padding:4px 0;border-top:1px solid var(--line)}
+.rivals td:last-child,.rivals td:nth-child(3){text-align:right}
+.rivals i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+.log{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:13px;line-height:1.5}
+.log time{color:var(--soft);font-variant-numeric:tabular-nums;margin-right:6px}
+.seg{display:flex;border:1px solid var(--line);border-radius:4px;overflow:hidden}
+.seg button{flex:1;background:transparent;color:var(--soft);border-radius:0;padding:6px 8px;font-weight:500;font-size:13px}
+.seg button[aria-pressed=true]{background:var(--night);color:var(--echo)}
+label.sl{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--soft)}
+label.sl span{display:flex;justify-content:space-between;gap:8px}
+label.sl span b{color:var(--text);font-weight:500;font-variant-numeric:tabular-nums}
+label.ck{display:flex;gap:8px;align-items:flex-start;line-height:1.5}
+input[type=range]{width:100%;accent-color:var(--echo)}
+input[type=checkbox]{accent-color:var(--echo);margin-top:4px}
+button{font:inherit;font-weight:700;color:var(--night);background:var(--echo);border:0;border-radius:4px;padding:10px 18px;cursor:pointer}
+button.ghost{background:transparent;color:var(--text);border:1px solid var(--line);font-weight:500}
+button.bad{background:transparent;color:var(--foe);border:1px solid var(--foe);font-weight:500}
+button:focus-visible,summary:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--ally);outline-offset:2px}
+a{color:var(--echo)}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.veil{position:fixed;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;background:rgba(18,22,27,.72);padding:16px;overflow:auto}
+.card{max-width:540px;width:100%;margin:auto;background:var(--slab);border:1px solid var(--line);border-top:3px solid var(--echo);padding:22px 24px;display:flex;flex-direction:column;gap:14px}
+.card h1{margin:0;font-family:var(--display);font-weight:900;font-size:24px;text-wrap:balance}
+.card p{margin:0;line-height:1.7}
+.outs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.outs button{padding:10px 12px;text-align:left;line-height:1.4}
+.tune{background:var(--slab);border-top:1px solid var(--line);padding-block:8px}
+.tune summary{cursor:pointer;color:var(--soft);font-size:13px}
+.tune summary b{color:var(--text);font-weight:500}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px 22px;padding-block:10px}
+#copied{font-size:12px;color:var(--hp);align-self:center}
+@media (max-width:820px){
+  html,body{height:auto}
+  .app{display:block}
+  .stage{height:520px}
+  .map{top:96px;bottom:60px;left:max(40px,env(safe-area-inset-left,0px));right:40px}
+  .panel{border-left:0;border-top:1px solid var(--line);overflow:visible}
+  .node{width:54px;height:54px;margin:-27px 0 0 -27px}
+  .node .t{font-size:12px}.node.done .t{font-size:17px}
+  .node .n{font-size:11px}
+  .tablet b{font-size:24px}.tablet{padding:6px 16px 8px}
+  .outs{grid-template-columns:1fr}
+}
+</style>
+
+<div class="app">
+  <div class="stage">
+    <div class="map" id="map">
+      <svg id="land" viewBox="0 0 1000 600" preserveAspectRatio="none" aria-hidden="true"></svg>
+    </div>
+    <div class="tablet"><small>全域殘響</small><b id="world">00:00</b><i id="gtime"></i><span class="power" id="power" role="img"></span><em id="powerNote"></em></div>
+    <div class="legend" id="legend"></div>
+  </div>
+  <aside class="panel bar" id="panel">
+    <section>
+      <h3>你的神眷者</h3>
+      <div class="stats">
+        <div class="e"><small>源質</small><b id="sEss">0</b></div>
+        <div class="f"><small>信仰之力</small><b id="sFaith">0</b></div>
+        <div><small>分數</small><b id="sScore">0</b></div>
+        <div class="a"><small>地盤</small><b id="sLands">0</b></div>
+      </div>
+      <div class="seg" role="group" aria-label="地區上的數字顯示什麼">
+        <button id="showClock" aria-pressed="true">顯示倒計時</button>
+        <button id="showReal" aria-pressed="false">顯示對手多久後拿下</button>
+      </div>
+    </section>
+    <section id="detail"></section>
+    <section><h3>你不去的話，哪裡先被對手拿下</h3><ol class="order" id="order"></ol></section>
+    <section><h3>對手</h3><table class="rivals" id="rivals"></table></section>
+    <section><h3>發生過的事</h3><ul class="log" id="log"></ul></section>
+  </aside>
+</div>
+
+<details class="tune bar" id="tune">
+  <summary><b>調整規則的數值</b>　改完按「套用並重來」。覺得合理的數值可以複製給 Claude。</summary>
+  <div class="grid">
+    <label class="sl"><span>地區倒計時最短（分） <b id="vMin"></b></span><input type="range" id="sMin" min="5" max="40" step="1" value="15"></label>
+    <label class="sl"><span>地區倒計時最長（分） <b id="vMax"></b></span><input type="range" id="sMax" min="10" max="90" step="1" value="20"></label>
+    <label class="sl"><span>沒有你的地區，倒計時走幾倍快 <b id="vAi"></b></span><input type="range" id="sAi" min="0.2" max="3" step="0.1" value="1"></label>
+    <label class="sl"><span>你下場的地區，倒計時走幾倍快 <b id="vMy"></b></span><input type="range" id="sMy" min="1" max="4" step="0.1" value="2.2"></label>
+    <label class="sl"><span>你的信徒戰鬥力（差 0.8、標準 1、好 1.2） <b id="vTr"></b></span><input type="range" id="sTr" min="0.8" max="1.2" step="0.2" value="1"></label>
+  </div>
+  <label class="ck" for="sEarly" style="padding:6px 0"><input type="checkbox" id="sEarly" checked><span>對手不必等到倒計時歸零就能拿下相鄰的地區（暫定），所以會一路往外擴張。關掉的話，對手要等到歸零才拿到地盤。</span></label>
+  <div class="row" style="padding-bottom:6px"><button id="applyBtn">套用並重來</button><button class="ghost" id="copyBtn">複製目前數值</button><span id="copied" hidden>已複製</span></div>
+</details>
+
+<div class="veil" id="veil" hidden><div class="card" id="card"></div></div>
+
+<script>
+//SIM-START
+// 戰役層的規則。不碰畫面，可以單獨拿出來跑。所有數值都是先抓的。
+const SIM = (() => {
+  // 敵人的種類跟著地圖：每張地圖有自己的敵人（種類名稱是占位）。神明很多，先抓和地圖一樣多（暫定），前三位和玩家爭同一個神位
+  const KINDS = ['獸群', '亡者', '機關', '蟲群', '巨人', '妖精', '海民', '火靈', '石像', '影徒', '羽族', '藤木'];
+  const RIVALS = KINDS.map((_, i) => ({ name: '甲乙丙丁戊己庚辛壬癸子丑'[i], lean: ['專精', '信眾', '營造'][i % 3], same: i < 3 }));
+  // 地名是占位。欄位：名稱、x、y（1000 x 600 的座標）、參戰的對手、聚落數、洞天福地數
+  const REGIONS = [
+    ['北嶺', 150, 70, [0], 1, 1], ['霜原', 400, 40, [0, 2], 2, 1], ['鷹崖', 650, 80, [2], 0, 2], ['東岬', 900, 130, [2, 3], 1, 1],
+    ['霧澤', 60, 290, [1], 3, 1], ['中州', 320, 260, [0, 1], 2, 3], ['赤原', 570, 290, [1, 3], 1, 2], ['鹽灘', 830, 340, [3], 0, 1],
+    ['南林', 170, 520, [1], 2, 2], ['河谷', 430, 500, [0, 3], 3, 1], ['黑丘', 680, 530, [2, 3], 1, 3], ['珊瑚灣', 930, 560, [1, 2], 2, 1]];
+  const LINKS = [[0, 1], [0, 4], [0, 5], [1, 2], [1, 5], [2, 3], [2, 6], [3, 7], [4, 5], [4, 8], [5, 6], [5, 9], [6, 7], [6, 9], [6, 10], [7, 10], [7, 11], [8, 9], [9, 10], [10, 11]];
+  const BOOSTS = ['擊殺得到的源質 +10%', '開局兵力 +4', '信仰之力產量 +10%', '技能冷卻 −8%'];
+  const rng = (seed) => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+
+  function newGame(cfg, seed) {
+    const rand = rng(seed), lo = Math.min(cfg.clockMin, cfg.clockMax), hi = Math.max(cfg.clockMin, cfg.clockMax);
+    const regions = REGIONS.map(([name, x, y, rivals, settle, sites], id) => {
+      const clock0 = Math.round((lo + rand() * (hi - lo)) * 6) * 10;
+      // need：相鄰的對手要花多少秒才拿得下這個地區（暫定）。siege：已經被逼近了多久
+      const need = cfg.early ? Math.round(clock0 * (.3 + rand() * .3)) : Infinity;
+      return { id, name, kind: KINDS[id % KINDS.length], x, y, rivals: [], settle, sites, boost: BOOSTS[id % 4], clock0, clock: clock0, need, siege: 0, prog: 0, tick: cfg.idle !== false, rate: +cfg.aiRate,   // 沒有玩家的地區：倒計時和全球時間一比一，每個地區都一樣
+        done: false, owner: null, doneAt: null, how: null, built: false,
+        adj: LINKS.filter((l) => l.includes(id)).map((l) => l[0] === id ? l[1] : l[0]) };
+    });
+    const S = { cfg, rand, t: 0, regions, rivals: RIVALS.map((r, id) => ({ ...r, id, score: 0, lands: [] })), me: { ess: 0, faith: 0, pending: 0, lands: [], out: false, battles: 0, defends: 0 }, mustDefend: false, log: [], over: null, counters: [], seq: 0 };
+    // 開局大家都沒有地盤：玩家和每位對手都要先選一個地方打下來。有了地盤之後，只能往相鄰的地區擴張
+    refresh(S);
+    return S;
+  }
+  // 每個地區現在被誰逼近：相鄰地區的主人（不含玩家），加上選這裡當落腳處的對手。只有被逼近的地區才會提早被拿下，兩位以上互相牽制所以比較慢
+  function refresh(S) {
+    // 沒有地盤的對手（開局，或地盤被打光）要選一個還沒打完的地區落腳：盡量挑沒有別人在搶的（暫定）
+    for (const v of S.rivals) {
+      if (v.lands.length) { v.landing = null; continue; }
+      if (v.landing != null && !S.regions[v.landing].done) continue;
+      const taken = S.rivals.filter((o) => o !== v && o.landing != null).map((o) => o.landing);
+      // 神明多，同一個戰場常常不只一位（暫定：隨機挑一個還沒打完的地區）
+      const pool = S.regions.filter((r) => !r.done);
+      v.landing = pool.length ? pool[Math.floor(S.rand() * pool.length)].id : null;
+    }
+    for (const r of S.regions) {
+      r.rivals = r.done ? [] : [...new Set([...r.adj.map((a) => S.regions[a]).filter((a) => a.done && a.owner !== 'me' && a.owner !== null).map((a) => a.owner), ...S.rivals.filter((v) => v.landing === r.id).map((v) => v.id)])].sort();
+      r.prog = r.rivals.length === 0 ? 0 : r.rivals.length === 1 ? 1 : .7;
+    }
+  }
+  // 沒有對手相鄰時，離這裡最近的對手
+  function nearest(S, r) {
+    const seen = new Set([r.id]); let ring = [r.id];
+    while (ring.length) {
+      const next = [];
+      for (const id of ring) for (const a of S.regions[id].adj) if (!seen.has(a)) { seen.add(a); const o = S.regions[a].owner; if (S.regions[a].done && o !== 'me' && o !== null) return o; next.push(a); }
+      ring = next;
+    }
+    return strongest(S, S.rivals.map((v) => v.id));
+  }
+  const strength = (S, rid) => 1 + .3 * S.rivals[rid].lands.length;
+  // 沒有玩家的話，實際還要幾秒才分出勝負：被相鄰的對手拿下，或倒計時歸零，看哪個先到
+  // 沒有人在搶的地區也有倒計時，照標準時間走（tick）。關掉 tick 就是停著，不會結束
+  const eta = (r) => r.prog > 0 ? Math.min(r.clock / r.rate, Math.max(0, r.need - r.siege) / r.prog) : r.tick ? r.clock / r.rate : Infinity;
+  // 戰況：這個戰場什麼時候、最可能被誰佔領。勝者依實力抽，所以領先的是實力最高的那一位
+  const outlook = (S, r) => { if (!r.rivals.length) return { eta: eta(r), lead: null, odds: 0 }; let total = 0; for (const id of r.rivals) total += strength(S, id); const lead = strongest(S, r.rivals); return { eta: eta(r), lead, odds: strength(S, lead) / total }; };
+  const score = (o) => o.ess + o.faith * 1.2;
+  const strongest = (S, ids) => ids.slice().sort((a, b) => strength(S, b) - strength(S, a))[0];
+  const say = (S, t, text, kind = null) => S.log.push({ t, text, kind });
+  function giveLand(S, r, rid, at, how) { r.done = true; r.owner = rid; r.clock = 0; r.doneAt = at; r.how = how; S.rivals[rid].lands.push(r.id); }
+  // 反攻（暫定，待討論）：新拿下的地區五分鐘內還可以打。每塊新地盤最多來一次反攻，預設自動擲骰，五分鐘到就定下來
+  //   有資格來的：剛才在那裡輸掉的神明，以及相鄰地盤的主人。每一位各有 COUNTER.come 的機率想來，有人想來就依實力抽一位，時間在五分鐘內隨機
+  //   守住的機率 = 守方 ÷（守方 + 進攻方的實力）。守方 = 守方加成，加上聚落、奇觀、狂信徒比例
+  const COUNTER = { window: 300, come: .45, earliest: 30, guard: 1.0, settle: .5, site: .5, zeal: 4, rivalSettle: .25 };
+  const holdUntil = (r) => r.done && r.owner !== null ? r.doneAt + COUNTER.window : 0;
+  function openWindow(S, r, holder, losers) {
+    r.win = ++S.seq; r.counter = null;
+    const adj = r.adj.map((a) => S.regions[a]).filter((a) => a.done && a.owner !== null && a.owner !== 'me' && a.owner !== holder).map((a) => a.owner);
+    const elig = [...new Set([...losers, ...adj])].filter((id) => id !== holder && id !== 'me');
+    r.elig = elig.length; r.eligIds = elig;
+    if (!elig.length) return;
+    const want = elig.filter(() => S.rand() < COUNTER.come);
+    if (!want.length) return;
+    let total = 0; for (const id of want) total += strength(S, id);
+    let k = S.rand() * total, who = want[0];
+    for (const id of want) { k -= strength(S, id); if (k <= 0) { who = id; break; } }
+    const at = r.doneAt + COUNTER.earliest + S.rand() * (COUNTER.window - COUNTER.earliest);
+    r.counter = { at, who }; S.counters.push({ id: r.id, win: r.win, at, who, holder });
+  }
+  // 守方的本錢。玩家的地盤看留下的聚落、奇觀與狂信徒比例；神明的地盤先只看聚落（暫定）
+  function holdOdds(S, r, who) {
+    let def = COUNTER.guard;
+    if (r.owner === 'me') { const l = S.me.lands.find((x) => x.id === r.id); if (r.built) def += COUNTER.settle * r.settle + COUNTER.site * Math.min(r.sites, 2); def += COUNTER.zeal * landParts(S, l).pop.z; }
+    else def += COUNTER.rivalSettle * r.settle;
+    const atk = strength(S, who);
+    return def / (def + atk);
+  }
+  function resolveCounter(S, c) {
+    const r = S.regions[c.id];
+    if (r.win !== c.win || r.owner !== c.holder) return null;
+    const odds = holdOdds(S, r, c.who), held = S.rand() < odds, mine = c.holder === 'me';
+    const ev = { t: c.at, id: r.id, who: c.who, odds, held, mine, built: !!r.built };
+    r.counter = { ...r.counter, done: true, held, odds };
+    if (mine) { (S.me.counters = S.me.counters || []).push(ev); }
+    if (!held) {
+      const prev = c.holder;
+      if (mine) { S.me.lands = S.me.lands.filter((l) => l.id !== r.id); }
+      else S.rivals[prev].lands = S.rivals[prev].lands.filter((x) => x !== r.id);
+      r.owner = c.who; r.how = 'counter'; r.doneAt = c.at; r.built = false; S.rivals[c.who].lands.push(r.id);
+      openWindow(S, r, c.who, mine ? [] : [prev]);                       // 被奪走的話，對新主人重新算五分鐘
+    }
+    say(S, c.at, `${mine ? '反攻：' : ''}神明${S.rivals[c.who].name}反攻${mine ? '你的' : `神明${S.rivals[c.holder].name}的`}${r.name}（守住的機率約 ${Math.round(odds * 10)} 成），${held ? '守住了' : '被奪走'}`, mine ? 'counter' : 'aicounter');
+    return ev;
+  }
+  // 沒有玩家的地區走到歸零：只給結果，不模擬過程。勝者依實力抽
+  function resolveAI(S, r, at) {
+    // 沒有人在搶就走到歸零：這個地區結束，沒有人拿下（暫定）
+    if (!r.rivals.length) { r.done = true; r.owner = null; r.clock = 0; r.doneAt = at; r.how = 'empty'; say(S, at, `${r.name}倒計時歸零，沒有人拿下`); refresh(S); return; }
+    const who = r.rivals;
+    let total = 0; for (const id of who) total += strength(S, id);
+    let pickAt = S.rand() * total, win = who[0];
+    for (const id of who) { pickAt -= strength(S, id); if (pickAt <= 0) { win = id; break; } }
+    for (const id of who) S.rivals[id].score += Math.round(r.clock0 * (id === win ? .45 : .2));
+    const early = r.clock > 30;
+    giveLand(S, r, win, at, 'ai'); openWindow(S, r, win, who.filter((id) => id !== win)); say(S, at, early ? `對手${S.rivals[win].name}擴張到${r.name}` : `${r.name}倒計時歸零，對手${S.rivals[win].name}拿下`);
+    refresh(S);
+  }
+  // 全球時間往前走 T 秒：其他地區的倒計時同步在走，走完的直接結束
+  // 地盤上的信眾每分鐘產生多少信仰之力：不打仗的時候也在產生。空城幾乎沒有
+  // 佔領之後要把當地的信徒轉化過來。三件事決定轉化得多快（數字都是暫定）：
+  //   自己的信仰之力：越低轉化越慢；信徒的戰鬥力：越弱越鎮不住；相鄰的敵人地盤：每一塊都會拉走信仰
+  // 地盤上的人分四種：狂信徒、泛信徒、普通民眾、異教徒。產生信仰之力的倍率：泛信徒是標準 1 倍，狂信徒 1.2，普通民眾 0.8，異教徒不產生
+  const GROUPS = [['z', '狂信徒', 1.2], ['f', '泛信徒', 1], ['c', '普通民眾', .8], ['h', '異教徒', 0]];
+  const startPop = (l) => l.raid ? { z: 0, f: .1, c: .4, h: .5 } : l.built ? { z: .1, f: .3, c: .4, h: .2 } : { z: 0, f: .1, c: .5, h: .4 };   // 剛打下來時的組成（暫定）
+  // 三件事決定轉化得多快，每一項都是標準 1 倍、好的時候 1.2、差的時候 0.8
+  const landParts = (S, l) => {
+    if (!l.pop) l.pop = startPop(l);
+    const r = S.regions[l.id], base = r.settle ? 1.5 * r.settle : .3;
+    const faith = S.me.faith < 100 ? .8 : S.me.faith < 300 ? 1 : 1.2, troop = S.cfg.troop || 1;
+    const foes = r.adj.filter((a) => S.regions[a].done && S.regions[a].owner !== 'me' && S.regions[a].owner !== null).length, enemy = foes === 0 ? 1.2 : foes === 1 ? 1 : .8;
+    const mix = GROUPS.reduce((a, [k, , m]) => a + l.pop[k] * m, 0);
+    return { base, faith, troop, foes, enemy, speed: faith * troop * enemy, mix, pop: l.pop, total: +(base * mix).toFixed(2) };
+  };
+  // 轉化：每分鐘有一部分人往上一階走（異教徒→普通民眾→泛信徒→狂信徒）
+  function convert(S, minutes) {
+    for (const l of S.me.lands) {
+      const p = landParts(S, l), q = l.pop;
+      for (let left = minutes; left > 0; left -= 1) {
+        const k = Math.min(1, .06 * p.speed * Math.min(1, left)), a = q.f * k, b = q.c * k, c = q.h * k;
+        q.z += a; q.f += b - a; q.c += c - b; q.h -= c;
+      }
+    }
+  }
+  const landFaith = (S, l) => landParts(S, l).total;
+  const income = (S) => S.me.lands.reduce((a, l) => a + landFaith(S, l), 0);
+  function advance(S, T, skip, rate = income(S)) {
+    convert(S, T / 60);
+    for (const v of S.rivals) v.score += v.lands.length * 2.5 * 1.2 * T / 60;
+    // 一塊一塊來：每拿下一塊，相鄰關係就變了，下一塊誰被逼近要重算
+    const t0 = S.t; let left = T, guard = 0;
+    refresh(S);
+    // 反攻也排進同一條時間線：地區結束與反攻，看哪個先到
+    const earn = (dt) => { S.me.faith += rate * dt / 60; S.me.fromLands = (S.me.fromLands || 0) + rate * dt / 60; };
+    while (guard++ < 200) {
+      const now = t0 + T - left;
+      const open = S.regions.filter((r) => !r.done && r.id !== skip).sort((a, b) => eta(a) - eta(b)), first = open[0];
+      const cs = S.counters.filter((c) => c.at <= t0 + T).sort((a, b) => a.at - b.at), c = cs[0];
+      const e = first ? eta(first) : Infinity, ec = c ? Math.max(0, c.at - now) : Infinity, dt = Math.min(e, ec, left);
+      for (const r of open) if (r.prog > 0 || r.tick) { r.clock = Math.max(0, r.clock - dt * r.rate); r.siege += dt * r.prog; }
+      earn(dt); left -= dt;
+      if (c && ec <= dt) {
+        S.counters.splice(S.counters.indexOf(c), 1);
+        const lf = c.holder === 'me' && S.regions[c.id].owner === 'me' && S.me.lands.find((l) => l.id === c.id), lr = lf ? landFaith(S, lf) : 0;
+        const ev = resolveCounter(S, c);
+        if (ev && ev.mine && !ev.held) rate = Math.max(0, rate - lr);   // 被奪走的地盤從這一刻起不再帶來信仰之力
+        refresh(S); continue;
+      }
+      if (!first || e > dt) break;
+      resolveAI(S, first, t0 + T - left);
+    }
+    S.t = t0 + T;
+  }
+  const maxMinutes = (S, id) => S.regions[id].clock / S.cfg.myRate / 60;
+  const boosts = (S) => S.me.lands.filter((l) => l.boost).length;
+  // 撤離的時間限制：開局 1 分鐘內可以，之後要打滿 3 分鐘才可以
+  const LEAVE = { early: 1, after: 3 };
+  const canLeave = (m) => m <= LEAVE.early || m >= LEAVE.after;
+  // 爭奪戰。outcome：altar 摧毀對方祭壇、zeroWin 歸零且收穫最高、zeroLose 歸零但對方較高、leave 撤離、lost 落敗
+  function contest(S, id, outcome, minutes, built) {
+    const r = S.regions[id], cap = r.clock / S.cfg.myRate, zero = outcome === 'zeroWin' || outcome === 'zeroLose';
+    if (outcome === 'leave' && !canLeave(minutes)) minutes = LEAVE.after;   // 中間那段不能撤離，要撐到可以撤離的時候
+    const T = zero ? cap : Math.min(minutes * 60, cap * .98), m = T / 60, mul = 1 + .1 * boosts(S);
+    let ess = Math.round(m * 45 * mul) + (built ? Math.round(Math.min(m, 8) * 22 * Math.min(r.sites, 2)) : 0);
+    const faith = Math.round(m * (built ? 6 * r.settle + 2 : 1.5)), carried = S.me.pending, left = Math.max(0, r.clock - T * S.cfg.myRate), at = S.t + T;
+    S.me.pending = 0; S.me.battles++;
+    const rate = income(S), lands = Math.round(rate * T / 60);   // 這一局開始前就有的地盤，在這段時間帶來的信仰之力
+    // 撤離：殘響還沒耗盡就離開。帶走拿到的，不算落敗；地區沒有結束，剩下的對手繼續打
+    if (outcome === 'leave') {
+      r.clock = left; r.left = true;
+      S.me.ess += ess + carried; S.me.faith += faith;
+      say(S, at, `你從${r.name}撤離，帶走這一局拿到的`);
+      if (left <= 30) resolveAI(S, r, at);                    // 幾乎沒剩了：剩下的對手當場打完
+      advance(S, T, id, rate); finish(S);
+      return { T, ess, faith, carried, lands, pending: 0 };
+    }
+    const top = r.rivals.length ? strongest(S, r.rivals) : nearest(S, r), losers = [...r.rivals];
+    for (const rid of r.rivals) S.rivals[rid].score += Math.round(r.clock0 * .2);
+    if (outcome === 'altar') { r.done = true; r.owner = 'me'; r.clock = 0; r.doneAt = at; r.how = outcome; r.built = built; S.me.lands.push({ id, boost: true, built }); S.me.pending = Math.round(left * .5); say(S, at, `你摧毀了${r.name}的祭壇，得到地盤與強化`); }
+    else if (outcome === 'zeroWin') { r.done = true; r.owner = 'me'; r.clock = 0; r.doneAt = at; r.how = outcome; r.built = built; S.me.lands.push({ id, boost: false, built }); say(S, at, `${r.name}倒計時歸零，你的收穫最高，得到地盤`); }
+    else if (outcome === 'zeroLose') { S.rivals[top].score += Math.round(r.clock0 * .25); giveLand(S, r, top, at, outcome); say(S, at, `${r.name}倒計時歸零，對手${S.rivals[top].name}的收穫較高`); }
+    else { S.rivals[top].score += ess + Math.round(r.clock0 * .25); ess = 0; giveLand(S, r, top, at, outcome); say(S, at, `你在${r.name}落敗，這一局的源質歸對手${S.rivals[top].name}`); }
+    S.me.ess += ess + carried; S.me.faith += faith;
+    advance(S, T, id, rate);
+    if (r.owner === 'me') openWindow(S, r, 'me', losers);          // 拿下的那一刻才算誰有資格反攻
+    if (outcome === 'lost') { if (S.me.lands.length) S.mustDefend = true; else S.me.out = true; }
+    finish(S);
+    return { T, ess, faith, carried, lands, pending: S.me.pending };
+  }
+  // 進攻的是鄰近的敵人：相鄰地區的主人裡最強的；沒有相鄰的敵人就由全場最強的來
+  function attackerOf(S, id) {
+    const near = [...new Set(S.regions[id].adj.map((a) => S.regions[a].owner).filter((o) => o !== null && o !== 'me'))];
+    return strongest(S, near.length ? near : S.rivals.map((r) => r.id));
+  }
+  // 防守戰：沒有殘響，但照樣消耗全球時間
+  function defend(S, id, held, minutes) {
+    const r = S.regions[id], who = attackerOf(S, id), T = minutes * 60;
+    S.me.defends++; advance(S, T, null);
+    if (held) { S.mustDefend = false; S.me.ess += Math.round(minutes * 20); say(S, S.t, `你守住了${r.name}，恢復自由選地區`); }
+    else { S.me.lands = S.me.lands.filter((l) => l.id !== id); r.owner = who; r.how = 'taken'; S.rivals[who].lands.push(id); say(S, S.t, `${r.name}守不住，被對手${S.rivals[who].name}拿走`); if (!S.me.lands.length) { S.me.out = true; S.mustDefend = false; } }
+    finish(S);
+  }
+  // 進攻殘響已經清空的地區（對手的地盤）：沒有殘響，敵人很強；打贏把對手驅逐，地盤換手，拿到他們的源質但有損耗
+  const RAID_KEEP = .5;                                                                     // 對手失去的源質，有多少到得了你手上（暫定）
+  const raidLoss = (S, id) => Math.round(Math.max(0, S.rivals[S.regions[id].owner].score) * .2) + 60;   // 對手失去兩成的分數，至少 60（暫定）
+  const raidFoe = (S, id) => +(2 * strength(S, S.regions[id].owner)).toFixed(1);          // 敵人強度是一般爭奪戰的幾倍（暫定）
+  const raidGain = (S, id) => Math.round(raidLoss(S, id) * RAID_KEEP);
+  // 殘響耗盡五分鐘後，這個地區就不能再進入戰鬥
+  const RAID_WINDOW = COUNTER.window;
+  const raidLeft = (S, id) => { const r = S.regions[id]; return r.done && r.owner !== null && r.owner !== 'me' ? Math.max(0, r.doneAt + RAID_WINDOW - S.t) : 0; };
+  // 地區的敵人越晚越強：吸收殘響本身就會增加強度或數量。耗盡時 2 倍是暫定的數字
+  const foe = (r) => +(1 + (1 - r.clock / r.clock0)).toFixed(2);
+  function raid(S, id, won, minutes) {
+    if (raidLeft(S, id) <= 0) return null;
+    const r = S.regions[id], who = r.owner, T = minutes * 60, rate = income(S), lands = Math.round(rate * T / 60);
+    let ess = 0; S.me.raids = (S.me.raids || 0) + 1;
+    let lost = 0;
+    if (won) {
+      lost = raidLoss(S, id); ess = raidGain(S, id); S.rivals[who].score = Math.max(0, S.rivals[who].score - lost); S.me.ess += ess;
+      S.rivals[who].lands = S.rivals[who].lands.filter((l) => l !== id); r.owner = 'me'; r.how = 'raid'; r.doneAt = S.t + T; S.me.lands.push({ id, boost: true, built: r.built, raid: true });
+    }
+    advance(S, T, null, rate);
+    if (won) openWindow(S, r, 'me', [who]);
+    if (won) say(S, S.t, `你把對手${S.rivals[who].name}逐出${r.name}，得到地盤`);
+    else { say(S, S.t, `你進攻${r.name}落敗`); if (S.me.lands.length) S.mustDefend = true; else S.me.out = true; }
+    finish(S);
+    return { T, ess, lost, lands, who };
+  }
+  function finish(S) {
+    refresh(S);
+    if (S.over) return;
+    if (S.me.out) S.over = 'out';
+    else if (S.regions.every((r) => r.done)) { S.over = 'final'; S.me.ess += S.me.pending; S.me.pending = 0; }
+  }
+  // 最終結算：只和爭同一個神位的對手比分數
+  function standing(S) {
+    const rows = [{ name: '你', score: score(S.me), me: true, same: true }, ...S.rivals.map((r) => ({ name: '對手' + r.name, score: r.score, same: r.same, id: r.id }))].sort((a, b) => b.score - a.score);
+    const peers = rows.filter((x) => x.same);
+    return { rows, crowned: peers[0].me === true };
+  }
+  return { newGame, COUNTER, holdUntil, holdOdds, contest, defend, raid, foe, outlook, raidLeft, RAID_WINDOW, raidFoe, raidGain, raidLoss, landParts, GROUPS, advance, attackerOf, maxMinutes, strength, eta, score, standing, boosts, landFaith, income, canLeave, LEAVE, LINKS };
+})();
+//SIM-END
+
+(() => {
+const $ = (id) => document.getElementById(id);
+const mmss = (s) => { if (!isFinite(s)) return '停著'; s = Math.max(0, Math.round(s)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
+const mins = (s) => (s / 60).toFixed(1) + ' 分鐘';
+const RC = Array.from({ length: 24 }, (_, i) => `hsl(${Math.round((i * 137.5 + 20) % 360)} 62% 58%)`);
+const who = (id) => `神明${S.rivals[id].name}`;
+const status = (r) => { const o = SIM.outlook(S, r); return o.lead === null ? (isFinite(o.eta) ? `沒有人在搶，${mmss(o.eta)} 後歸零` : '沒有人在搶') : r.rivals.length === 1 ? `約 ${mmss(o.eta)} 後被${who(o.lead)}佔領` : `${r.rivals.length} 方在搶，約 ${mmss(o.eta)} 後分出勝負，${who(o.lead)}領先（約 ${Math.round(o.odds * 10)} 成）`; };
+const sliders = { clockMin: 'Min', clockMax: 'Max', aiRate: 'Ai', myRate: 'My', troop: 'Tr' };
+const read = () => ({ ...Object.fromEntries(Object.entries(sliders).map(([k, id]) => [k, +$('s' + id).value])), early: $('sEarly').checked });
+const showValues = () => { for (const id of Object.values(sliders)) $('v' + id).textContent = $('s' + id).value; };
+let S, sel = null, est = 6, real = false, anim = null, nodes = [];
+
+function start() { S = SIM.newGame(read(), (Math.random() * 1e9) | 0); sel = null; anim = null; $('veil').hidden = true; build(); render(); }
+
+// ---- 地圖：陸地與連線畫一次，地區的石印之後只更新內容
+function build() {
+  const R = S.regions;
+  $('land').innerHTML = '<defs><filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="26"/></filter></defs><g filter="url(#soft)">' +
+    R.map((r) => `<ellipse class="blob" cx="${r.x}" cy="${r.y}" rx="120" ry="92"/>`).join('') + '</g>' +
+    SIM.LINKS.map(([a, b]) => `<line data-a="${a}" data-b="${b}" x1="${R[a].x}" y1="${R[a].y}" x2="${R[b].x}" y2="${R[b].y}"/>`).join('');
+  for (const n of nodes) n.remove();
+  nodes = R.map((r) => { const b = document.createElement('button'); b.className = 'node'; b.id = 'node' + r.id; b.style.left = r.x / 10 + '%'; b.style.top = r.y / 6 + '%'; b.innerHTML = '<span class="dots"></span><span class="t"></span><span class="n"><span class="nm"></span><span class="tag" hidden></span></span>'; b.addEventListener('click', () => pickRegion(r.id)); $('map').appendChild(b); return b; });
+  $('legend').innerHTML = '<span><i style="background:var(--ally)"></i>你的地盤</span><span>神明</span>' + S.rivals.map((v) => `<span><i style="background:${RC[v.id]}"></i>${v.name}${v.same ? '<b>宿</b>' : ''}</span>`).join('') + '<span class="dim">宿＝宿敵</span>';
+}
+// 畫面上要顯示的狀態。播放「時間往前走」的動畫時，從動畫開始前的樣子一路補到結果
+function view(r) {
+  if (!anim) return { done: r.done, owner: r.owner, clock: r.clock, rate: r.rate };
+  const b = anim.before[r.id], e = anim.p * anim.T, rate = r.id === anim.id ? S.cfg.myRate : b.rate;
+  if (b.done) return r.done && r.owner !== b.owner && anim.p >= 1 ? { done: true, owner: r.owner, clock: 0, rate } : { ...b, rate };
+  if (r.done && r.doneAt - anim.t0 <= e + 1e-6) return { done: true, owner: r.owner, clock: 0, rate, fresh: true };
+  return { done: false, owner: null, clock: Math.max(0, b.clock - e * rate), rate };
+}
+const firstPick = () => S.t === 0 && !S.me.battles ? S.regions.filter((r) => !r.done).sort((a, b) => a.rivals.length - b.rivals.length || b.clock / S.cfg.myRate - a.clock / S.cfg.myRate)[0].id : -1;
+function renderMap() {
+  const hint = firstPick(); let world = 0;
+  // 勢力範圍：地盤把底下的陸地染成主人的顏色，同一個主人的相鄰地盤用實線連起來，看得出誰在往哪裡擴張
+  const own = S.regions.map((r) => { const v = view(r); return v.done ? v.owner : null; }), col = (o) => o === 'me' ? 'var(--ally)' : RC[o];
+  $('land').querySelectorAll('.blob').forEach((b, i) => { b.style.fill = own[i] === null ? '' : `color-mix(in srgb, ${col(own[i])} 42%, var(--land))`; });
+  $('land').querySelectorAll('line').forEach((l) => { const a = own[l.dataset.a], b = own[l.dataset.b], held = a !== null && a === b; l.classList.toggle('held', held); if (held) l.style.setProperty('--oc', col(a)); });
+  const ids = ['me', ...S.rivals.map((v) => v.id)], cnt = ids.map((o) => own.filter((x) => x === o).length), open = own.filter((x) => x === null).length;
+  $('power').innerHTML = ids.map((o, k) => `<i style="background:${col(o)}"></i>`.repeat(cnt[k])).join('') + '<i></i>'.repeat(open);
+  $('power').setAttribute('aria-label', `勢力：你 ${cnt[0]} 塊，${S.rivals.map((v, k) => `對手${v.name} ${cnt[k + 1]} 塊`).join('，')}，還沒打完 ${open} 個`);
+  $('powerNote').textContent = `你 ${cnt[0]}　` + S.rivals.filter((v, k) => cnt[k + 1]).map((v) => `${v.name} ${cnt[v.id + 1]}`).join('　') + `　未定 ${open}`;
+  S.regions.forEach((r, i) => {
+    const v = view(r), n = nodes[i], tag = n.querySelector('.tag'); world += v.clock;
+    const rivalOwner = v.done && v.owner !== 'me' && v.owner !== null, nobody = v.done && v.owner === null, mine = v.done && v.owner === 'me';
+    const warn = !v.done && !anim && !S.mustDefend && sel !== null && sel !== r.id && !S.regions[sel].done && SIM.eta(r) <= est * 60;
+    const pick = S.mustDefend && mine && !anim;
+    n.className = 'node' + (v.done ? ' done' : '') + (mine ? ' mine' : '') + (rivalOwner ? ' rival' : '') + (nobody ? ' none' : '') + (sel === r.id ? ' sel' : '') + (warn ? ' warn' : '') + (pick ? ' pick' : '') + (S.mustDefend && !mine && !anim ? ' dim' : '') + (i === hint && sel === null ? ' hint' : '') + (v.fresh && !n.dataset.popped ? ' pop' : '');
+    if (v.fresh) n.dataset.popped = 1; else if (!anim) delete n.dataset.popped;
+    n.style.setProperty('--f', v.done ? 1 : (v.clock / r.clock0).toFixed(4));
+    if (rivalOwner) n.style.setProperty('--rc', RC[v.owner]); else n.style.removeProperty('--rc');
+    n.querySelector('.t').textContent = mine ? '你' : rivalOwner ? S.rivals[v.owner].name : nobody ? '空' : mmss(real && !anim ? SIM.eta(r) : v.clock);
+    n.querySelector('.nm').textContent = `${r.name}・${r.kind}`;
+    n.querySelector('.dots').innerHTML = v.done ? '' : r.rivals.map((id) => `<i style="background:${RC[id]}"></i>`).join('');
+    // 對手選了哪裡落腳，玩家看得到：可以選一樣的跟他搶，也可以選別的
+    const ol = v.done || anim || !r.rivals.length ? null : SIM.outlook(S, r);
+    const hold = v.done && !anim && v.owner !== null ? SIM.holdUntil(r) - S.t : 0;   // 新拿下的地區五分鐘內還可以打
+    const label = warn ? '會先結束' : pick ? '可以防守' : hold > 0 ? (mine ? `${mmss(hold)} 後定下` : `可進攻 ${mmss(hold)}`) : ol ? `${S.rivals[ol.lead].name}${r.rivals.length > 1 ? ' 等' + r.rivals.length + '方' : ''}　${mmss(ol.eta)}` : i === hint && sel === null ? '對手最少' : '';
+    tag.hidden = !label; tag.textContent = label;
+    n.setAttribute('aria-label', `${r.name}，${mine ? '你的地盤' : rivalOwner ? '對手' + S.rivals[v.owner].name + '的地盤' : nobody ? '已經結束，沒有人拿下' : '倒計時 ' + mmss(v.clock)}`);
+  });
+  $('world').textContent = mmss(world);
+  $('gtime').textContent = '全球時間已過 ' + mmss(anim ? anim.t0 + anim.p * anim.T : S.t);
+}
+const rivalLine = (id) => { const v = S.rivals[id], k = Math.min(5, Math.round(SIM.strength(S, id) * 2 - 1)); return `<span style="color:${RC[id]}">●</span> ${v.name}（${v.lean}${v.same ? '，宿敵' : ''}）實力 ${'■'.repeat(k)}${'□'.repeat(5 - k)}`; };
+const willEnd = (id, m) => S.regions.filter((r) => !r.done && r.id !== id && SIM.eta(r) <= m * 60).map((r) => r.name);
+function renderDetail() {
+  const d = $('detail'); let h = '';
+  if (S.mustDefend) h += '<p class="banner">你落敗了。下一局只能打防守戰：選一塊自己的地盤（藍色、有光圈的）。</p>';
+  if (sel === null) {
+    if (!S.mustDefend) h += '<h2>選一個地區下場</h2><p>每枚石印是一個地區，外圈和數字是它的倒計時。全世界的時間是同步的：你在一個地區打的時候，有人在搶的地區也在走，走完的就直接結束，只留下結果。你只要選定戰場在打，所有地區的倒計時都在走，沒有人在搶的也一樣，敵人強度也跟著變。殘響耗盡五分鐘後，那個地區就不能再進入戰鬥。新拿下的地區在這五分鐘裡也可能被反攻（暫定）：每塊最多一次，自動擲骰，你不用處理；石印下方的標籤是還有多久定下。</p><p class="dim">開局大家都沒有地盤：你和每位對手都要先選一個地方打下來，之後只能從自己的地盤往相鄰的地區擴張。神明很多，每張地圖有自己的敵人（石印名字後面那個）。你看得到每個戰場上有誰、是哪一種敵人，以及戰況：大約什麼時候會被哪一方佔領（石印下方的標籤）。石印上方的色點是正在那裡打的神明。這份草稿不打實際的戰鬥，下場之後由你指定結果，用來看世界地圖怎麼變。地名、對手與強化都是占位。</p>';
+    d.innerHTML = h; return;
+  }
+  const r = S.regions[sel], land = S.me.lands.find((l) => l.id === sel);
+  if (!r.done) {
+    const cap = SIM.maxMinutes(S, sel); est = Math.min(est, Math.max(1, Math.floor(cap * 2) / 2));
+    h += `<h2>${r.name}<span class="chip e">還沒打完</span></h2><dl>
+      <dt>倒計時</dt><dd>${mmss(r.clock)}</dd>
+      <dt>沒有你的時候</dt><dd>${r.rate === 1 ? '和全球時間一比一' : `走 ${r.rate} 倍快`}。${r.rivals.length && SIM.eta(r) < r.clock / r.rate - 1 ? `相鄰的對手預估 ${mmss(SIM.eta(r))} 後就會拿下，不用等到歸零` : r.rivals.length ? `${mmss(SIM.eta(r))} 後歸零` : r.tick ? `沒有人在搶，照標準時間走，${mmss(SIM.eta(r))} 後歸零` : '沒有人在搶，倒計時停著'}</dd>
+      <dt>敵人強度</dt><dd>現在是開局的 ${SIM.foe(r)} 倍。越晚越強：那裡的敵人一直在吸收殘響，吸收殘響就會增加強度或數量。耗盡時 2 倍是暫定的數字</dd>
+      <dt>你下場之後</dt><dd>約 ${S.cfg.myRate} 倍快，最多打 ${mins(cap * 60)}</dd>
+      <dt>這裡的敵人</dt><dd>${r.kind}。每張地圖有自己的敵人</dd>
+      <dt>戰場上有誰</dt><dd>${r.rivals.length ? r.rivals.map((id) => rivalLine(id)).join('<br>') : '沒有。現在下場沒有對手來搶（暫定）'}</dd>
+      <dt>戰況</dt><dd>${status(r)}</dd>
+      <dt>聚落</dt><dd>${r.settle} 個</dd><dt>洞天福地</dt><dd>${r.sites} 處</dd>
+      <dt>打下來的強化</dt><dd>${r.boost}</dd></dl>${r.left ? '<p class="dim">你從這裡撤離過。它還開著，可以再回來。</p>' : ''}`;
+    if (!S.mustDefend) h += `<label class="sl" for="est"><span>預估這一局打幾分鐘 <b id="estV"></b></span><input type="range" id="est" min="1" max="${Math.max(1, Math.floor(cap * 2) / 2)}" step="0.5" value="${est}"></label><p class="dim" id="estNote"></p><div class="row"><button id="goBtn">在${r.name}下場</button></div>`;
+  } else if (r.owner === 'me') {
+    h += `<h2>${r.name}<span class="chip a">你的地盤</span></h2><dl>
+      <dt>怎麼拿到的</dt><dd>${r.how === 'altar' ? '摧毀對方的祭壇' : r.how === 'raid' ? '進攻對手的地盤，把他驅逐' : '倒計時歸零，收穫最高'}</dd>
+      <dt>強化</dt><dd>${land && land.boost ? r.boost : '沒有（歸零拿到的地區不給強化）'}</dd>
+      <dt>聚落與奇觀</dt><dd>${r.built && r.settle ? `有，${r.settle} 個聚落` : '沒有聚落，是一座空城'}</dd>
+      <dt>隨時間帶來</dt><dd>每分鐘信仰之力 +${SIM.landFaith(S, land)}，不打仗的時候也有</dd></dl>`;
+    const hold = SIM.holdUntil(r) - S.t;
+    if (hold > 0 && r.counter && r.counter.done) h += `<p class="dim">${who(r.counter.who)}已經來反攻過，守住了。每塊新地盤最多一次反攻，${mmss(hold)} 後就定下。</p>`;
+    else if (hold > 0) { const foe = (r.eligIds || []).slice().sort((a, b) => SIM.strength(S, b) - SIM.strength(S, a))[0], odds = foe === undefined ? 0 : SIM.holdOdds(S, r, foe);
+      h += `<p class="banner" style="border-color:var(--ally)">還有 ${mmss(hold)} 才定下。這段時間裡，剛才在這裡輸掉的神明與相鄰地盤的主人可能來反攻（暫定）：每塊新地盤最多一次，有沒有人來、是誰、什麼時候，都是擲骰決定，你不用處理。${r.elig ? `有資格來的有 ${r.elig} 位；如果是最強的${who(foe)}來，守住的機率約 ${Math.round(odds * 10)} 成。聚落、奇觀與狂信徒越多越好守。` : '現在沒有神明有資格來反攻。'}</p><p class="dim">文件裡玩家也可以從當時的戰場撤離、回來親自防守；這份草稿還沒做這一步，一律自動擲骰。</p>`; }
+    else if (r.counter && r.counter.done) h += `<p class="dim">這塊地盤在五分鐘內被${who(r.counter.who)}反攻過，守住了，已經定下。</p>`;
+    else h += `<p class="dim">拿下已經超過五分鐘，這塊地盤定下了，誰都不能再進來打。</p>`;
+    const p = SIM.landParts(S, land);
+    h += `<dl>${SIM.GROUPS.map(([k, name, m]) => `<dt>${name}（${m ? '×' + m : '不產生'}）</dt><dd>${Math.round(p.pop[k] * 100)}%</dd>`).join('')}</dl>
+      <p class="dim">這裡的人分四種，各自產生信仰之力的倍率不同。每分鐘有一部分人往上一階轉化。轉化的速度：你的信仰之力 ×${p.faith}、信徒的戰鬥力 ×${p.troop}、相鄰的敵人 ×${p.enemy}（${p.foes} 塊敵人的地盤相鄰）。三項都是標準 1 倍，好的時候 1.2，差的時候 0.8。</p>`;
+    if (S.mustDefend) { const who = SIM.attackerOf(S, sel); h += `<p>在這裡防守的話，進攻的是${rivalLine(who)}</p><div class="row"><button id="defBtn">在${r.name}打防守戰</button></div>`; }
+  } else if (r.owner === null) {
+    h += `<h2>${r.name}<span class="chip e">已經結束</span></h2><dl><dt>怎麼結束的</dt><dd>沒有人來搶，倒計時照標準時間走到歸零，沒有人拿下（暫定）</dd><dt>結束的時間</dt><dd>全球時間 ${mmss(r.doneAt)}</dd></dl><p class="dim">這裡的殘響已經耗盡，也沒有對手可以打，不能再進入。</p>`;
+  } else {
+    const left = SIM.raidLeft(S, sel);
+    const how = { home: '這位對手開局的起點', ai: '你沒有去，對手從相鄰的地盤擴張過來', zeroLose: '倒計時歸零，對方的收穫較高', lost: '你在這裡落敗', taken: '你的地盤，沒有守住', counter: '新拿下的五分鐘內被反攻奪下' }[r.how];
+    h += `<h2>${r.name}<span class="chip f">對手${S.rivals[r.owner].name}的地盤</span></h2><dl><dt>怎麼結束的</dt><dd>${how}</dd><dt>結束的時間</dt><dd>全球時間 ${mmss(r.doneAt)}</dd><dt>這裡的敵人</dt><dd>${r.kind}</dd><dt>敵人強度</dt><dd>一般爭奪戰的 ${SIM.raidFoe(S, sel)} 倍</dd><dt>打贏拿得到</dt><dd>這塊地盤，以及源質 +${SIM.raidGain(S, sel)}（對手失去 ${SIM.raidLoss(S, sel)}，路上損耗一半）</dd><dt>還能進攻</dt><dd>${left > 0 ? mmss(left) : '不行了'}</dd></dl><p class="dim">${left > 0 ? '這裡的殘響已經耗盡，但五分鐘內還可以打。沒有殘響可以用，所以敵人很強；打贏就把對手驅逐，地盤換手。他們的源質在搶過來時會損耗，不是一比一。' : '殘響耗盡已經超過五分鐘，這個地區不能再進入戰鬥。'}</p>${S.mustDefend || left <= 0 ? '' : `<div class="row"><button id="raidBtn">進攻${r.name}</button></div>`}`;
+  }
+  d.innerHTML = h;
+  if ($('est')) { $('est').addEventListener('input', (e) => { est = +e.target.value; estNote(); renderMap(); renderOrder(); }); estNote(); }
+  if ($('goBtn')) $('goBtn').addEventListener('click', openContest);
+  if ($('raidBtn')) $('raidBtn').addEventListener('click', openRaid);
+  if ($('defBtn')) $('defBtn').addEventListener('click', openDefend);
+}
+function estNote() { const names = willEnd(sel, est); $('estV').textContent = est.toFixed(1); $('estNote').textContent = names.length ? `打 ${est} 分鐘的話，這些地區會先結束，之後就不能去了：${names.join('、')}。` : `打 ${est} 分鐘的話，其他地區都還來得及去。`; }
+function renderOrder() {
+  const open = S.regions.filter((r) => !r.done).sort((a, b) => SIM.eta(a) - SIM.eta(b)), max = Math.max(1, ...open.map(SIM.eta).filter(isFinite));
+  $('order').innerHTML = open.length ? open.map((r) => { const warn = sel !== null && sel !== r.id && !S.regions[sel].done && !S.mustDefend && SIM.eta(r) <= est * 60; return `<li><button data-id="${r.id}" class="${sel === r.id ? 'sel' : ''}${warn ? ' warn' : ''}"><span>${r.name}${r.rivals.length ? '　' + S.rivals[SIM.outlook(S, r).lead].name : ''}</span><span class="track"><i style="width:${(Math.min(SIM.eta(r), max) / max * 100).toFixed(1)}%"></i></span><b>${mmss(SIM.eta(r))}</b></button></li>`; }).join('') : '<li class="dim">所有地區都打完了。</li>';
+}
+function renderSide() {
+  $('sEss').textContent = Math.round(S.me.ess); $('sFaith').textContent = Math.round(S.me.faith); $('sScore').textContent = Math.round(SIM.score(S.me)); $('sLands').textContent = S.me.lands.length;
+  $('rivals').innerHTML = S.rivals.map((v) => `<tr><td><i style="background:${RC[v.id]}"></i>${v.name}</td><td>${v.lean}${v.same ? '，宿敵' : ''}</td><td>地盤 ${v.lands.length}</td><td>${Math.round(v.score)} 分</td></tr>`).join('');
+  $('log').innerHTML = S.log.length ? S.log.slice().sort((a, b) => b.t - a.t).slice(0, 8).map((l) => `<li><time>${mmss(l.t)}</time>${l.text}</li>`).join('') : '<li class="dim">還沒有地區打完。</li>';
+  $('showClock').setAttribute('aria-pressed', String(!real)); $('showReal').setAttribute('aria-pressed', String(real));
+}
+function render() { renderDetail(); renderMap(); renderOrder(); renderSide(); }
+function pickRegion(id) { if (anim || S.over) return; sel = sel === id ? null : id; render(); }
+
+// ---- 下場：這份草稿不打實際的戰鬥，結果由作者指定
+function card(html) { $('card').innerHTML = html; $('veil').hidden = false; const f = $('card').querySelector('input,button'); if (f) f.focus(); }
+function openContest() {
+  const r = S.regions[sel], cap = SIM.maxMinutes(S, sel), top = Math.max(1, Math.floor(cap * .98 * 2) / 2);
+  card(`<h1>${r.name}：這一局怎麼結束</h1>
+    <p class="dim">想實際打一局，開<a href="https://claude.ai/artifact/WiUKHkoo9GqFLuSGJbGhxo">「一局爭奪戰」草稿</a>。這裡只指定結果。</p>
+    <label class="sl" for="cMin"><span>實際打了幾分鐘 <b id="cMinV"></b></span><input type="range" id="cMin" min="0.5" max="${top}" step="0.5" value="${Math.min(est, top)}"></label>
+    <p class="dim" id="cNote"></p>
+    <label class="ck" for="cBuilt"><input type="checkbox" id="cBuilt" checked><span>這一局有庇護聚落、蓋奇觀。信仰之力比較多，日後這塊地盤也比較好守。</span></label>
+    <div class="outs">
+      <button data-o="altar">摧毀對方的祭壇</button>
+      <button data-o="zeroWin">倒計時歸零，你的收穫最高</button>
+      <button class="ghost" data-o="zeroLose">倒計時歸零，對方的收穫較高</button>
+      <button class="ghost" data-o="leave" id="cLeave">殘響還沒耗盡，直接撤離</button>
+      <button class="bad" data-o="lost">落敗（祭壇被毀或陣亡）</button>
+    </div>
+    <div class="row"><button class="ghost" id="cCancel">先不下場</button></div>`);
+  const note = () => { const m = +$('cMin').value, a = willEnd(sel, m), z = willEnd(sel, cap); $('cMinV').textContent = m.toFixed(1); const ok = SIM.canLeave(m); $('cLeave').disabled = !ok; $('cLeave').textContent = ok ? '殘響還沒耗盡，直接撤離' : `撤離：開局 ${SIM.LEAVE.early} 分鐘內，或打滿 ${SIM.LEAVE.after} 分鐘之後才可以`; $('cNote').textContent = `打 ${m} 分鐘：${a.length ? a.join('、') + ' 會先結束' : '沒有地區先結束'}。拖到倒計時歸零要 ${cap.toFixed(1)} 分鐘：${z.length ? z.join('、') + ' 會先結束' : '沒有地區先結束'}。`; };
+  $('cMin').addEventListener('input', note); note();
+  $('cCancel').addEventListener('click', () => { $('veil').hidden = true; });
+  for (const b of $('card').querySelectorAll('[data-o]')) b.addEventListener('click', () => {
+    const before = snap(), t0 = S.t, id = sel, res = SIM.contest(S, id, b.dataset.o, +$('cMin').value, $('cBuilt').checked);
+    $('veil').hidden = true;
+    play(before, t0, res.T, id, () => report(S.regions[id], b.dataset.o, res));
+  });
+}
+function openRaid() {
+  const r = S.regions[sel], who = r.owner, id = sel;
+  card(`<h1>進攻${r.name}</h1>
+    <p>這裡是對手${S.rivals[who].name}的地盤，殘響已經清空。敵人強度是一般爭奪戰的 ${SIM.raidFoe(S, id)} 倍。打贏就把對手驅逐，得到這塊地盤，以及源質 +${SIM.raidGain(S, id)}：對手失去 ${SIM.raidLoss(S, id)}，搶過來時損耗一半（暫定）。</p>
+    <p class="dim">沒有倒計時，但照樣消耗全球時間，別的地區會繼續被對手拿下。落敗和一般的落敗一樣：有地盤就去防守，沒有就退出戰役。</p>
+    <label class="sl" for="rMin"><span>這一仗打了幾分鐘 <b id="rMinV"></b></span><input type="range" id="rMin" min="2" max="8" step="0.5" value="4"></label>
+    <div class="outs"><button data-w="1">打贏了</button><button class="bad" data-w="0">落敗（祭壇被毀或陣亡）</button></div>
+    <div class="row"><button class="ghost" id="cCancel">先不打</button></div>`);
+  const note = () => { $('rMinV').textContent = (+$('rMin').value).toFixed(1); }; $('rMin').addEventListener('input', note); note();
+  $('cCancel').addEventListener('click', () => { $('veil').hidden = true; });
+  for (const b of $('card').querySelectorAll('[data-w]')) b.addEventListener('click', () => {
+    const before = snap(), t0 = S.t, won = b.dataset.w === '1', res = SIM.raid(S, id, won, +$('rMin').value);
+    $('veil').hidden = true;
+    play(before, t0, res.T, -1, () => {
+      const ended = S.log.filter((l) => !l.kind && l.t > S.t - res.T + 1e-6 && l.t <= S.t + 1e-6 && !l.text.includes(r.name)).map((l) => l.text);
+      card(`<h1>${won ? `你拿下了${r.name}` : `你進攻${r.name}落敗`}</h1><p>${won ? `對手${S.rivals[res.who].name}被驅逐，這塊地盤歸你。他們失去源質 ${res.lost}，到你手上的只有 ${res.ess}。` : S.me.out ? '你手上沒有地盤，退出戰役。' : '你手上還有地盤，下一局只能打防守戰。'}</p><dl>
+        <dt>這一仗打了</dt><dd>${mins(res.T)}</dd><dt>源質</dt><dd>+${res.ess}</dd>
+        <dt>地盤在這段時間帶來</dt><dd>${S.me.lands.length ? `信仰之力 +${res.lands}` : '沒有地盤，信仰之力不會隨時間增加'}</dd>
+        <dt>這段時間結束的地區</dt><dd>${ended.length ? ended.join('<br>') : '沒有'}</dd>${counterRows(res.T)}</dl>
+        <div class="row"><button id="okBtn">${S.over ? '看結算' : '回世界地圖'}</button></div>`);
+      $('okBtn').addEventListener('click', () => { $('veil').hidden = true; if (S.over) finale(); });
+    });
+  });
+}
+function openDefend() {
+  const r = S.regions[sel], who = SIM.attackerOf(S, sel);
+  card(`<h1>在${r.name}打防守戰</h1>
+    <p>進攻的是對手${S.rivals[who].name}。這裡沒有殘響，也沒有倒計時；技能與出兵靠這塊地盤的信仰之力。</p>
+    <p class="dim">${r.built ? `這塊地盤有 ${r.settle} 個聚落和奇觀，信仰之力的本錢比較足。` : '這塊地盤當初只靠戰鬥打下，沒有聚落也沒有奇觀，幾乎沒有信仰之力可用。'}防守戰照樣消耗全球時間。</p>
+    <label class="sl" for="dMin"><span>防守戰打了幾分鐘 <b id="dMinV"></b></span><input type="range" id="dMin" min="2" max="8" step="0.5" value="4"></label>
+    <div class="outs"><button data-h="1">守住了</button><button class="bad" data-h="0">守不住</button></div>
+    <div class="row"><button class="ghost" id="cCancel">換一塊地盤</button></div>`);
+  const note = () => { $('dMinV').textContent = (+$('dMin').value).toFixed(1); }; $('dMin').addEventListener('input', note); note();
+  $('cCancel').addEventListener('click', () => { $('veil').hidden = true; });
+  for (const b of $('card').querySelectorAll('[data-h]')) b.addEventListener('click', () => {
+    const before = snap(), t0 = S.t, m = +$('dMin').value; SIM.defend(S, sel, b.dataset.h === '1', m);
+    $('veil').hidden = true; play(before, t0, m * 60, -1, () => { if (S.over) finale(); });
+  });
+}
+const snap = () => S.regions.map((r) => ({ done: r.done, owner: r.owner, clock: r.clock, rate: r.prog > 0 ? r.rate : 0 }));
+// 時間往前走的動畫：兩秒多把這一局的時間播完，看其他地區的倒計時一起掉
+function play(before, t0, T, id, then) {
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches, dur = still ? 0 : 2400, at = performance.now();
+  anim = { before, t0, T, id, p: 0 }; sel = null;
+  const tick = (now) => { anim.p = dur ? Math.min(1, (now - at) / dur) : 1; renderMap(); if (anim.p < 1) requestAnimationFrame(tick); else { anim = null; render(); then(); } };
+  requestAnimationFrame(tick);
+}
+function report(r, o, res) {
+  const title = { altar: `你拿下了${r.name}`, zeroWin: `${r.name}歸你`, zeroLose: `${r.name}歸對手`, leave: `你從${r.name}撤離`, lost: `你在${r.name}落敗` }[o];
+  const note = { altar: '摧毀對方的祭壇：得到地盤與它的強化。地區剩下的殘響會持續轉化給你，下一局開始時進來。', zeroWin: '倒計時歸零，你的收穫最高：得到地盤，但沒有強化（暫定）。', zeroLose: '倒計時歸零，對方的收穫較高。地區歸對手，但你沒有陣亡，這一局拿到的源質仍然是你的。', leave: '殘響還沒耗盡你就撤離了。這不算落敗，這一局拿到的源質仍然是你的。這個地區還沒結束，剩下的對手會繼續打；它還開著的時候你可以再回來。', lost: S.me.out ? '這一局拿到的源質全部失去。你手上沒有地盤，退出戰役。' : '這一局拿到的源質全部失去。你手上還有地盤，下一局只能打防守戰。' }[o];
+  const ended = S.log.filter((l) => !l.kind && l.t > S.t - res.T + 1e-6 && l.t <= S.t + 1e-6 && !l.text.includes(r.name)).map((l) => l.text);
+  card(`<h1>${title}</h1><p>${note}</p><dl>
+    <dt>這一局打了</dt><dd>${mins(res.T)}</dd>
+    <dt>源質</dt><dd>+${res.ess}${res.carried ? `，另外上一塊地盤轉化來 +${res.carried}` : ''}</dd>
+    <dt>信仰之力</dt><dd>+${res.faith}</dd>
+    <dt>地盤在這段時間帶來</dt><dd>${S.me.lands.length || res.lands ? `信仰之力 +${res.lands}` : '沒有地盤，信仰之力不會隨時間增加'}</dd>
+    ${res.pending ? `<dt>剩下的殘響之後會轉化</dt><dd>+${res.pending}</dd>` : ''}
+    <dt>這段時間結束的地區</dt><dd>${ended.length ? ended.join('<br>') : '沒有'}</dd>${counterRows(res.T)}</dl>
+    <div class="row"><button id="okBtn">${S.over ? '看結算' : '回世界地圖'}</button></div>`);
+  $('okBtn').addEventListener('click', () => { $('veil').hidden = true; if (S.over) finale(); });
+}
+// 這段時間的反攻：你的地盤被反攻是通知（自動擲骰，不用處理）；神明之間的反攻只列出來
+function counterRows(T) {
+  const inT = (l) => l.t > S.t - T + 1e-6 && l.t <= S.t + 1e-6, mine = S.log.filter((l) => l.kind === 'counter' && inT(l)), ai = S.log.filter((l) => l.kind === 'aicounter' && inT(l));
+  return (mine.length ? `<dt>你的地盤被反攻</dt><dd>${mine.map((l) => `${mmss(l.t)} ${l.text.replace(/^反攻：/, '')}`).join('<br>')}</dd>` : '') + (ai.length ? `<dt>神明之間的反攻</dt><dd>${ai.map((l) => l.text).join('<br>')}</dd>` : '');
+}
+function finale() {
+  const st = SIM.standing(S), out = S.over === 'out';
+  const title = out ? '退出戰役' : st.crowned ? '所屬的神加冕' : '撐到了最後';
+  const note = out ? '落敗時手上沒有地盤。這是一種明確的結局，這一場仍然會留下被動樹的成長。' : st.crowned ? '全域殘響歸零。你在爭同一個神位的對手（宿敵）裡分數最高。' : '全域殘響歸零。你的分數不是同神位裡最高的：成為從屬神，或轉為信仰神。';
+  card(`<h1>${title}</h1><p>${note}</p><dl>
+    <dt>全球時間</dt><dd>${mmss(S.t)}</dd><dt>打了幾局爭奪戰</dt><dd>${S.me.battles}</dd><dt>打了幾局防守戰</dt><dd>${S.me.defends}</dd>
+    <dt>地盤</dt><dd>${S.me.lands.length}</dd><dt>源質</dt><dd>${Math.round(S.me.ess)}</dd><dt>信仰之力</dt><dd>${Math.round(S.me.faith)}（×1.2）</dd><dt>其中地盤隨時間帶來</dt><dd>${Math.round(S.me.fromLands || 0)}</dd></dl>
+    <table class="rivals">${st.rows.map((x, i) => `<tr><td>${i + 1}</td><td>${x.name}${x.same && !x.me ? '（宿敵）' : ''}</td><td></td><td>${Math.round(x.score)} 分</td></tr>`).join('')}</table>
+    <div class="row"><button id="againBtn">再來一場</button></div>`);
+  $('againBtn').addEventListener('click', start);
+}
+
+$('order').addEventListener('click', (e) => { const b = e.target.closest('button[data-id]'); if (b) pickRegion(+b.dataset.id); });
+$('showClock').addEventListener('click', () => { real = false; render(); });
+$('showReal').addEventListener('click', () => { real = true; render(); });
+for (const id of Object.values(sliders)) $('s' + id).addEventListener('input', showValues);
+$('applyBtn').addEventListener('click', start);
+$('copyBtn').addEventListener('click', () => {
+  const text = '世界地圖的數值：' + JSON.stringify(read()), show = (s, keep) => { $('copied').textContent = s; $('copied').hidden = false; if (!keep) setTimeout(() => { $('copied').hidden = true; }, 1600); };
+  const manual = () => show('複製不了，請手動選取：' + text, true);
+  try { navigator.clipboard.writeText(text).then(() => show('已複製'), manual); } catch (e) { manual(); }
+});
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('veil').hidden && $('cCancel')) $('veil').hidden = true; });
+// 地圖的上下邊界讓開石板和圖例：神明多時圖例會換行，石板也會隨內容變高，不讓它們蓋到最上面的石印和最下面的地名
+function fitMap() {
+  const st = $('map').parentElement.getBoundingClientRect(), tb = document.querySelector('.tablet').getBoundingClientRect(), lg = $('legend').getBoundingClientRect();
+  $('map').style.top = Math.max(104, tb.bottom - st.top + 34) + 'px';
+  $('map').style.bottom = Math.max(72, st.bottom - lg.top + 60) + 'px';
+}
+new ResizeObserver(fitMap).observe($('legend'));
+new ResizeObserver(fitMap).observe(document.querySelector('.tablet'));
+new ResizeObserver(fitMap).observe($('map').parentElement);
+showValues(); start();
+})();
+</script>
