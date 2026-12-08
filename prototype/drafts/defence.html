@@ -2,7 +2,7 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@600;900&family=Noto+Sans+TC:wght@400;500;700&display=swap">
 <style>
-/* 版面：一個畫面的遊戲，從「一局爭奪戰」草稿改來。戰場占滿畫面，天空的石板顯示第幾波，狀態在上方角落，技能、賜福與兵力分配在下方，最底下是可收合的調整面板。單一深色主題。 */
+/* 版面：一個畫面的遊戲，從「一局爭奪戰」草稿改來。戰場占滿畫面，天空的石板顯示第幾波，狀態在上方角落，技能與兵力分配在下方，最底下是可收合的調整面板。單一深色主題。 */
 :root{
   color-scheme:dark;
   --night:#12161b;
@@ -112,20 +112,19 @@ input[type=range]{width:100%;accent-color:var(--echo)}
   <div class="hudbox skill">
     <div class="pair">
       <button class="skillbtn" id="skillBtn" aria-label="施放聖光"><span>聖光</span><small>空白鍵</small><i id="skillCd"></i></button>
-      <button class="skillbtn build off" id="buildBtn" aria-label="英靈賜福"><span>賜福</span><small>E</small><i id="blessCd"></i></button>
     </div>
     <button class="modebtn" id="modeBtn"></button>
   </div>
-  <div class="hudbox help"><kbd>Q</kbd> 換技能模式　<kbd>E</kbd> 英靈賜福<br><kbd>M</kbd> 靜音　<kbd>P</kbd> 暫停</div>
+  <div class="hudbox help"><kbd>Q</kbd> 換技能模式<br><kbd>M</kbd> 靜音　<kbd>P</kbd> 暫停</div>
   <div class="toast" id="toast" hidden></div>
   <div class="veil" id="startVeil">
     <div class="card">
       <h1>一局防守戰</h1>
       <p>有神明來反攻你的地盤，你親自回來守。這塊地盤的殘響已經耗盡，所以沒有倒計時；打退所有的波數就守住，祭壇被毀或神眷者（金色）陣亡就守不住。</p>
       <ol>
-        <li><b>信仰之力是唯一的本錢</b>：放技能、出兵、英靈賜福都由它支付。它來自聚落的信眾，產生得很慢。</li>
-        <li><b>當初的建設都還在</b>：庇護過的聚落持續產生信仰之力，奇觀讓它多五成。敵軍會去拆奇觀。</li>
-        <li><b>英靈賜福</b>：在己方領地或聚落旁邊按 <kbd>E</kbd>，軍隊回滿，一段時間內傷害加倍。</li>
+        <li><b>信仰之力是唯一的本錢</b>：放技能和出兵都由它支付。它來自聚落的信眾，產生得很慢。</li>
+        <li><b>當初的建設都還在</b>：庇護過的聚落持續產生信仰之力。奇觀也還在，但這裡沒有殘響可以吸收，它是敵軍的攻擊目標之一。</li>
+        <li><b>空城</b>：沒有庇護過聚落的地盤幾乎沒有信仰之力，只能靠開局的兵和自己。</li>
       </ol>
       <p class="dim">擊殺照樣得到源質、照樣升級三選一。<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移動，<kbd>空白鍵</kbd> 放技能，也支援搖桿。happy path 路徑三第 5 到 9 步的畫面草稿。先選這塊地盤當初是怎麼打下來的：</p>
       <div class="row"><button id="startKept">有聚落和奇觀的地盤</button><button class="ghost" id="startEmpty">只靠戰鬥打下的空城</button></div>
@@ -183,7 +182,7 @@ const DT = 1 / 30, CAM_DIST = 34, CAM_PITCH = 58 * Math.PI / 180, CAM_FOV = 40;
 const ALTAR = { x: 58, y: 128 }, EALTAR = { x: 134, y: 128 }, DOMAIN0 = 15, DOMAIN_MAX = 40;
 const BOUNDS = { x0: 38, x1: 136, y0: 102, y1: 154 }, MAXN = 256, MAXP = 800;
 const SETTLE = [{ x: 80, y: 113 }, { x: 95, y: 144 }, { x: 107, y: 115 }], SITES = [{ x: 84, y: 133 }, { x: 103, y: 129 }];
-const SKILL = { reach: 9, radius: 3.2, dmg: 26 }, POP = 30, BLESS = { cost: 30, cd: 30, time: 12 };
+const SKILL = { reach: 9, radius: 3.2, dmg: 26 }, POP = 30;
 const C_ALLY = 0x5fa6e6, C_HERO = 0xf0b83c, C_FOE = [0xd9503f, 0xc8452f, 0xe2623f, 0xbd3d3d], C_BOSS = 0x8e1f2c, C_WILD = 0x8a62c8, C_GOLD = 0xffd26a, C_FAITH = 0x8fe0d4;
 const MODES = ['全自動', '手動施放', '全手動'], ROLES = ['Follow', 'Patrol', 'Expand', 'Defend'];
 // 升級三選一的選項
@@ -228,8 +227,8 @@ const unit = (x, y, hp, extra) => Object.assign({ x, y, ox: x, oy: y, hp, max: h
 function reset() {
   cfg = read(); parts.length = arcs.length = blasts.length = 0; choosing = null; $('pickVeil').hidden = true;
   const kept = kind === 'kept';   // 有經營的地盤：三個聚落都庇護過、有一座奇觀、領地比較大。空城：都沒有
-  G = { t: 0, altarHp: 300, level: 1, xp: 0, need: 20, pending: 0, kills: 0, armyKills: 0, lost: 0, essence: 0, faith: kept ? cfg.stock : Math.round(cfg.stock * .1), income: 0, spent: 0, casts: 0, blesses: 0, batches: 0, kept,
-    domain: kept ? 24 : DOMAIN0, skillCd: 0, blessCd: 0, blessT: 0, wonder: kept ? { x: SITES[0].x, y: SITES[0].y, hp: 300, max: 300, build: 0, stored: 0, flash: 0 } : null, wondersLost: 0,
+  G = { t: 0, altarHp: 300, level: 1, xp: 0, need: 20, pending: 0, kills: 0, armyKills: 0, lost: 0, essence: 0, faith: kept ? cfg.stock : Math.round(cfg.stock * .1), income: 0, spent: 0, casts: 0, batches: 0, kept,
+    domain: kept ? 24 : DOMAIN0, skillCd: 0, wonder: kept ? { x: SITES[0].x, y: SITES[0].y, hp: 300, max: 300, build: 0, stored: 0, flash: 0 } : null, wondersLost: 0,
     mod: { rate: 1, dmg: 1, range: 0, multi: 0, skillR: 1, skillCd: 1, speed: 1, army: 1, regen: 0 },
     p: unit(ALTAR.x + 4, ALTAR.y, 100, { rateMul: 1 }),
     allies: [], foes: [], wild: [], shots: [], eshots: [], orbs: [], floats: [],
@@ -285,28 +284,15 @@ function cast(byPlayer) {
   G.skillCd = cfg.skillCd * G.mod.skillCd; G.skillMax = G.skillCd; G.casts++; G.shake = .22; p.face = Math.atan2(t.y - p.y, t.x - p.x); p.lunge = .18;
   blasts.push({ x: t.x, y: t.y, t: 0, r: rad }); sparks(t.x, t.y, .6, C_GOLD, 40, 1.6); sfx('skill');
 }
-// 英靈賜福：把陣亡信徒的力量投射回現世。要在己方領地或已庇護的聚落旁邊才能發動（效果是草稿先抓的）
-function blessState() {
-  if (G.blessCd > 0) return { ok: false, why: `英靈賜福還在冷卻，${Math.ceil(G.blessCd)} 秒` };
-  if (G.faith < BLESS.cost) return { ok: false, why: `信仰之力不夠，賜福要 ${BLESS.cost}` };
-  if (!(dist(G.p, ALTAR) < G.domain || G.settle.some((s) => s.safe && dist(s, G.p) < 8))) return { ok: false, why: '要在己方領地或已庇護的聚落旁邊才能發動' };
-  return { ok: true };
-}
-function bless() {
-  if (!running || paused || choosing) return; const s = blessState(); if (!s.ok) { toast(s.why); return; }
-  G.faith -= BLESS.cost; G.spent += BLESS.cost; G.blessCd = BLESS.cd; G.blessT = BLESS.time; G.blesses++;
-  for (const a of G.allies) { a.hp = a.max; sparks(a.x, a.y, .8, C_FAITH, 3, .8); } G.p.hp = Math.min(100, G.p.hp + 40);
-  sparks(G.p.x, G.p.y, 1.2, C_FAITH, 70, 1.8); sfx('bless'); toast(`英靈賜福：軍隊回滿，${BLESS.time} 秒內傷害加倍`);
-}
 function gain(v) { G.essence += v; G.xp += v; while (G.xp >= G.need) { G.xp -= G.need; G.level++; G.need = Math.round(G.need * 1.45); G.pending++; G.p.hp = Math.min(100, G.p.hp + 25); } }
 
 function step() {
   const p = G.p, M = G.mod; G.t += DT;
   p.ox = p.x; p.oy = p.y; for (const l of [G.allies, G.foes, G.wild, G.shots, G.eshots, G.orbs]) for (const o of l) { o.ox = o.x; o.oy = o.y; }
   const bel = believers(), W = G.wonder;
-  // 沒有殘響，也沒有倒計時。信仰之力來自聚落的信眾，比有殘響時慢很多；奇觀還在的話多五成（草稿先抓的）
-  G.income = bel / 100 * cfg.income * (W ? 1.5 : 1); G.faith += G.income * DT;
-  G.skillCd = Math.max(0, G.skillCd - DT); G.blessCd = Math.max(0, G.blessCd - DT); G.blessT = Math.max(0, G.blessT - DT);
+  // 沒有殘響，也沒有倒計時。信仰之力來自聚落的信眾，比有殘響時慢很多。奇觀不會增加信仰之力
+  G.income = bel / 100 * cfg.income; G.faith += G.income * DT;
+  G.skillCd = Math.max(0, G.skillCd - DT);
   if (G.wave > 0 && G.wave < cfg.waves && !G.foes.length && G.nextWave - G.t > 4) G.nextWave = G.t + 4;   // 場上清光了，下一波提早來
   if (G.wave < cfg.waves && G.t >= G.nextWave) { spawnWave(); G.nextWave = G.t + cfg.gap; }
   // 出兵由信仰之力支付，付不出來就不出
@@ -337,7 +323,7 @@ function step() {
   G.shots = G.shots.filter((s) => s.t < 1);
   for (const s of G.eshots) { s.x += s.vx * DT; s.y += s.vy * DT; s.t += DT; const e = nearest(G.allies, s, .5) || (dist(s, p) < .65 ? p : null); if (e) { hit(e, e === p ? 9 : 8, COL.foe, C_FOE[0]); if (e === p) G.shake = .18; s.t = 9; } }
   G.eshots = G.eshots.filter((s) => s.t < 1.1);
-  // 己方軍隊：四種行動方式。英靈賜福期間傷害加倍
+  // 己方軍隊：四種行動方式
   let pushing = 0;
   for (const a of G.allies) {
     a.cd -= DT; a.flash -= DT; a.lunge = Math.max(0, a.lunge - DT);
@@ -347,11 +333,11 @@ function step() {
     else if (a.role === 1) { const ang = G.t * .22 + a.ri / a.rn * 6.283, r = G.domain * .66; hx = ALTAR.x + Math.cos(ang) * r; hy = ALTAR.y + Math.sin(ang) * r; fight = e && dist(e, ALTAR) < G.domain + 2; }
     else if (a.role === 2) { const ang = (a.rn > 1 ? a.ri / (a.rn - 1) - .5 : 0) * 1.7, r = G.domain + .4; hx = ALTAR.x + Math.cos(ang) * r; hy = ALTAR.y + Math.sin(ang) * r; fight = !!e; if (!e && Math.hypot(a.x - hx, a.y - hy) < 1.5) pushing++; }
     else { const guardW = W && a.ri % 2 === 1, c = guardW ? W : ALTAR, ang = a.ri * 2.399963, r = 3.8 + (a.ri % 3) * .8; hx = c.x + Math.cos(ang) * r; hy = c.y + Math.sin(ang) * r; fight = e && dist(e, c) < 9; }
-    if (fight) { if (go(a, e.x, e.y, 3.8) < (e.boss ? 1.1 : .75) && a.cd <= 0) { melee(a, e, 5 * M.army * (G.blessT > 0 ? 2 : 1), COL.ally, C_ALLY); e.by = 'a'; } }
+    if (fight) { if (go(a, e.x, e.y, 3.8) < (e.boss ? 1.1 : .75) && a.cd <= 0) { melee(a, e, 5 * M.army, COL.ally, C_ALLY); e.by = 'a'; } }
     else go(a, hx, hy, 4.4);
   }
   G.domain = Math.min(DOMAIN_MAX, G.domain + pushing * .03 * DT);
-  // 敵軍：往我方祭壇行軍；路上遇到人就打，看到奇觀會優先去拆
+  // 敵軍：往我方祭壇行軍；路上遇到人就打，奇觀是攻擊目標之一，經過時會去拆
   for (const f of G.foes) {
     f.cd -= DT; f.flash -= DT; f.lunge = Math.max(0, f.lunge - DT);
     const reach = f.boss ? 8 : 4.5;
@@ -392,10 +378,10 @@ function step() {
   G.allies = G.allies.filter((a) => { if (a.hp > 0) return true; sparks(a.x, a.y, .7, C_ALLY, 12, 1.2); sfx('die'); G.lost++; return false; });
   for (const o of G.orbs) { o.t += DT; if (o.t > .25) { go(o, p.x, p.y, 7 + o.t * 13); if (dist(o, p) < .5) { o.got = true; gain(o.v); sparks(p.x, p.y, 1, C_GOLD, 2, .6); } } }
   G.orbs = G.orbs.filter((o) => !o.got);
-  // 奇觀：還在的時候讓信仰之力多五成，會被拆
+  // 奇觀：這裡沒有殘響可以吸收，它只是敵軍的攻擊目標之一
   if (W) {
     W.flash -= DT;
-    if (W.hp <= 0) { G.wondersLost++; sfx('crash'); sparks(W.x, W.y, 1.5, C_FAITH, 90, 2.2); toast('奇觀被毀了：信仰之力的收入少了三分之一'); G.shake = .3; G.wonder = null; }
+    if (W.hp <= 0) { G.wondersLost++; sfx('crash'); sparks(W.x, W.y, 1.5, C_FAITH, 90, 2.2); toast('奇觀被毀了'); G.shake = .3; G.wonder = null; }
   }
   for (const f of G.floats) f.t += DT; G.floats = G.floats.filter((f) => f.t < .7);
   G.shake = Math.max(0, G.shake - DT);
@@ -408,7 +394,7 @@ const mmss = (s) => { s = Math.min(5999, Math.max(0, s)); return String(Math.flo
 function end(title, note) {
   if (G.over) return; G.over = true; running = false; choosing = null; $('pickVeil').hidden = true;
   $('endTitle').textContent = title; $('endNote').textContent = note;
-  const rows = [['這塊地盤', G.kept ? '有聚落和奇觀' : '空城'], ['打了多久（照樣消耗全球時間）', mmss(G.t)], ['打退了幾波', Math.max(0, G.wave - (G.foes.length ? 1 : 0)) + ' / ' + cfg.waves], ['信仰之力剩下', Math.floor(G.faith)], ['用掉的信仰之力', Math.round(G.spent)], ['結束時每秒產生', G.income.toFixed(2)], ['放了幾次技能', G.casts], ['英靈賜福', G.blesses + ' 次'], ['出了幾批兵', G.batches], ['源質', Math.round(G.essence)], ['等級', G.level], ['擊殺（你 / 軍隊）', G.kills + ' / ' + G.armyKills], ['己方陣亡', G.lost], ['奇觀', G.kept ? (G.wonder ? '還在' : '被拆了') : '沒有'], ['我方祭壇', Math.max(0, G.altarHp)]];
+  const rows = [['這塊地盤', G.kept ? '有聚落和奇觀' : '空城'], ['打了多久（照樣消耗全球時間）', mmss(G.t)], ['打退了幾波', Math.max(0, G.wave - (G.foes.length ? 1 : 0)) + ' / ' + cfg.waves], ['信仰之力剩下', Math.floor(G.faith)], ['用掉的信仰之力', Math.round(G.spent)], ['結束時每秒產生', G.income.toFixed(2)], ['放了幾次技能', G.casts], ['出了幾批兵', G.batches], ['源質', Math.round(G.essence)], ['等級', G.level], ['擊殺（你 / 軍隊）', G.kills + ' / ' + G.armyKills], ['己方陣亡', G.lost], ['奇觀', G.kept ? (G.wonder ? '還在' : '被拆了') : '沒有'], ['我方祭壇', Math.max(0, G.altarHp)]];
   $('swapBtn').textContent = G.kept ? '改守空城' : '改守有聚落和奇觀的地盤';
   $('endStats').innerHTML = rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('');
   $('endVeil').hidden = false; $('againBtn').focus();
@@ -560,7 +546,7 @@ function draw(alpha, dt) {
   s = project(ALTAR.x, ALTAR.y + G.domain, 0); if (s.on) label('己方領地', s.x, s.y + 22, COL.text);
   G.settle.forEach((st) => { const q = project(st.x, st.y, 3.2); if (q.on) label(st.safe ? `庇護過的聚落　信眾 ${POP}` : '沒有庇護過的聚落', q.x, q.y, st.safe ? COL.faith : COL.soft, 13); });
   SITES.forEach((st) => { if (W && W.x === st.x) return; const q = project(st.x, st.y, .4); if (q.on) label('洞天福地', q.x, q.y + 4, COL.faith, 13); });
-  if (W) { const q = project(W.x, W.y, 7.2); if (q.on) { label('奇觀　信仰之力多五成', q.x, q.y - 10, COL.faith, 13); barAt(q, 70, W.hp / W.max, COL.hp); } }
+  if (W) { const q = project(W.x, W.y, 7.2); if (q.on) { label('奇觀', q.x, q.y - 10, COL.faith, 13); barAt(q, 70, W.hp / W.max, COL.hp); } }
   let far = null, fd = 1e9; for (const f of seen) { const q = project(f.x, f.y, .6); if (!q.on) { const dd = dist(f, p); if (dd < fd) { fd = dd; far = f; } } }
   if (far) { const q = project(far.x, far.y, .6), ang = Math.atan2(q.y - vh / 2, q.x - vw / 2), r = Math.min(vw, vh) / 2 - 30; u2.save(); u2.translate(vw / 2 + Math.cos(ang) * r, vh / 2 + Math.sin(ang) * r); u2.rotate(ang); u2.fillStyle = COL.foe; u2.lineWidth = 3; u2.beginPath(); u2.moveTo(15, 0); u2.lineTo(-9, -10); u2.lineTo(-9, 10); u2.closePath(); u2.stroke(); u2.fill(); u2.restore(); }
   // 石板、狀態與按鈕
@@ -570,11 +556,10 @@ function draw(alpha, dt) {
   $('lvText').textContent = `${G.level}　${Math.floor(G.xp)} / ${G.need}`; $('xpFill').style.width = (100 * G.xp / G.need) + '%';
   $('hpText').textContent = Math.max(0, Math.round(p.hp)); $('hpFill').style.width = Math.max(0, p.hp) + '%';
   $('essText').textContent = Math.floor(G.essence); $('faithText').textContent = `${Math.floor(G.faith)}　每秒 +${G.income.toFixed(2)}`; $('belText').textContent = bel;
-  $('nAlly').textContent = G.allies.length + (G.blessT > 0 ? `　賜福 ${Math.ceil(G.blessT)} 秒` : ''); $('nFoe').textContent = seen.length; $('altarHp').textContent = Math.max(0, G.altarHp); $('wavesLeft').textContent = Math.max(0, left);
+  $('nAlly').textContent = G.allies.length; $('nFoe').textContent = seen.length; $('altarHp').textContent = Math.max(0, G.altarHp); $('wavesLeft').textContent = Math.max(0, left);
   $('skillCd').style.height = (G.skillCd > 0 ? 100 * G.skillCd / (G.skillMax || 1) : 0) + '%'; $('skillBtn').classList.toggle('cooling', G.skillCd > 0 || G.faith < cfg.skillCost);
-  $('blessCd').style.height = (G.blessCd > 0 ? 100 * G.blessCd / BLESS.cd : 0) + '%'; $('buildBtn').classList.toggle('off', !blessState().ok);
 }
-// 搖桿：左類比移動，A 放技能，B 英靈賜福，X 換模式，Start 暫停。升級時 X、A、B 對應三個選項
+// 搖桿：左類比移動，A 放技能，X 換模式，Start 暫停。升級時 X、A、B 對應三個選項
 function pollPad() {
   pad.x = pad.y = 0; const gp = navigator.getGamepads ? [...navigator.getGamepads()].find((g) => g && g.mapping === 'standard') : null; if (!gp) return;
   const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0; if (Math.hypot(ax, ay) > .2) { pad.x = ax; pad.y = -ay; }
@@ -584,7 +569,7 @@ function pollPad() {
   const a = edge(0), b = edge(1), x = edge(2), st = edge(9);
   if (choosing) { if (x) pick(0); else if (a) pick(1); else if (b) pick(2); return; }
   if (a) { if (running) cast(true); else if (!$('startVeil').hidden || !$('endVeil').hidden) start(); }
-  if (b) bless(); if (x) cycleMode(); if (st) togglePause();
+  if (x) cycleMode(); if (st) togglePause();
 }
 function frame(ts) {
   const dt = Math.min(.1, (ts - last) / 1000 || 0); last = ts; pollPad();
@@ -612,7 +597,7 @@ addEventListener('keydown', (e) => {
   if (e.repeat) return;
   if (choosing) { if (k === '1' || k === '2' || k === '3') pick(+k - 1); return; }
   if (k === ' ' && running) { e.preventDefault(); cast(true); }
-  else if (k === 'e') bless(); else if (k === 'q') cycleMode(); else if (k === 'p') togglePause();
+  else if (k === 'q') cycleMode(); else if (k === 'p') togglePause();
   else if (k === 'm') { AU.mute = !AU.mute; toast(AU.mute ? '已靜音' : '聲音開啟'); }
 });
 addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
@@ -625,7 +610,7 @@ uic.addEventListener('pointerleave', () => { hover = null; });
 uic.addEventListener('contextmenu', (e) => { e.preventDefault(); cast(true); });
 $('startKept').onclick = () => { kind = 'kept'; start(); }; $('startEmpty').onclick = () => { kind = 'empty'; start(); };
 $('againBtn').onclick = start; $('applyBtn').onclick = start; $('swapBtn').onclick = () => { kind = kind === 'kept' ? 'empty' : 'kept'; start(); };
-$('skillBtn').onclick = () => cast(true); $('buildBtn').onclick = bless; $('modeBtn').onclick = cycleMode;
+$('skillBtn').onclick = () => cast(true); $('modeBtn').onclick = cycleMode;
 $('picks').addEventListener('click', (e) => { const b = e.target.closest('.pick'); if (b) pick(+b.dataset.n); });
 for (const id of Object.values(sliders)) $('s' + id).addEventListener('input', showValues);
 for (const r of ROLES) $('r' + r).addEventListener('input', assignRoles);
