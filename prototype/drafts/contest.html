@@ -125,7 +125,7 @@ input[type=range]{width:100%;accent-color:var(--echo)}
       <ol>
         <li><b>打</b>：基本攻擊自動，<kbd>空白鍵</kbd> 放技能。擊殺拿源質，升級時三選一。</li>
         <li><b>庇護聚落</b>：清掉圍著聚落的異變生物（紫色），聚落的人成為信眾，帶來信仰之力與更多的兵。</li>
-        <li><b>蓋奇觀</b>：有信眾之後，走到發光的洞天福地按 <kbd>E</kbd>。蓋好後它會吸收殘響，你回到旁邊就能一次轉成大量源質。</li>
+        <li><b>蓋奇觀</b>：有信眾之後，走到發光的洞天福地按 <kbd>E</kbd>。蓋好後它會吸收殘響，信眾越多吸得越快；你回到旁邊才能把它轉成源質。</li>
       </ol>
       <p class="dim">放技能、信眾祈願、奇觀吸收都會讓倒計時走得更快。<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移動，也支援搖桿。happy path 路徑一第 4 到 9 步的畫面草稿。</p>
       <div class="row"><button id="startBtn">開始</button></div>
@@ -239,6 +239,8 @@ function reset() {
 }
 function addAlly(x, y) { G.allies.push(unit(x, y, 30, { role: 0, ri: 0, rn: 1 })); }
 const believers = () => 10 + G.settle.filter((s) => s.safe).length * POP;
+// 奇觀吸收殘響的速度跟信仰之力有關（作者 2026-12-08）。草稿先用每秒產生的信仰之力來算：庇護一個聚落時是 1 倍，最低 0.5、最高 2 倍
+const absorb = () => Math.max(.5, Math.min(2, believers() * .02 / .8));
 // 依四條滑桿的比例，把兵分到四種行動方式
 function assignRoles() {
   const w = ROLES.map((r) => +$('r' + r).value), sum = w.reduce((a, b) => a + b, 0) || 1, n = G ? G.allies.length : 0;
@@ -305,7 +307,7 @@ function step() {
   p.ox = p.x; p.oy = p.y; for (const l of [G.allies, G.foes, G.wild, G.shots, G.eshots, G.orbs]) for (const o of l) { o.ox = o.x; o.oy = o.y; }
   const bel = believers(), W = G.wonder, built = W && W.build <= 0;
   // 倒計時：每秒少一秒，出兵不另外扣。技能冷卻、信眾祈願、奇觀吸收都讓它走得更快
-  G.mult = 1 + (G.skillCd > 0 ? cfg.drain : 0) + bel / 100 + (built ? .5 : 0);
+  G.mult = 1 + (G.skillCd > 0 ? cfg.drain : 0) + bel / 100 + (built ? .5 * absorb() : 0);
   G.clock = Math.max(0, G.clock - DT * G.mult); G.burned += DT * (G.mult - 1); G.skillCd = Math.max(0, G.skillCd - DT);
   G.faith += bel * .02 * DT; G.enemyScore += 2 * DT;
   // 對方的祭壇會反擊靠近的人
@@ -398,7 +400,7 @@ function step() {
   if (W) {
     W.flash -= DT;
     if (W.build > 0) { W.build -= DT; if (W.build <= 0) { W.hp = W.max = 300; sfx('bless'); sparks(W.x, W.y, 2, C_FAITH, 70, 1.8); toast('奇觀蓋好了：它在吸收殘響，回到旁邊就能轉成源質'); } }
-    else { W.stored += 2.6 * DT; if (dist(p, W) < 3.4 && W.stored > 0) { const v = Math.min(W.stored, 26 * DT); W.stored -= v; G.converted += v; gain(v); if (Math.random() < .5) sparks(p.x, p.y, 1, C_FAITH, 1, .7); } }
+    else { W.stored += 2.6 * absorb() * DT; if (dist(p, W) < 3.4 && W.stored > 0) { const v = Math.min(W.stored, 26 * DT); W.stored -= v; G.converted += v; gain(v); if (Math.random() < .5) sparks(p.x, p.y, 1, C_FAITH, 1, .7); } }
     if (W.hp <= 0) { G.clock += W.stored; G.wondersLost++; sfx('crash'); sparks(W.x, W.y, 1.5, C_FAITH, 90, 2.2); toast(`奇觀被毀了，還沒轉化的殘響退回地區：倒計時加回 ${Math.round(W.stored)} 秒`); G.shake = .3; G.wonder = null; }
   }
   for (const f of G.floats) f.t += DT; G.floats = G.floats.filter((f) => f.t < .7);
@@ -568,7 +570,7 @@ function draw(alpha, dt) {
   s = project(ALTAR.x, ALTAR.y + G.domain, 0); if (s.on) label('己方領地', s.x, s.y + 22, COL.text);
   G.settle.forEach((st) => { const q = project(st.x, st.y, 3.2); if (q.on) label(st.safe ? `已庇護的聚落　信眾 ${POP}` : '聚落（被異變生物包圍）', q.x, q.y, st.safe ? COL.faith : COL.wild, 13); });
   SITES.forEach((st) => { if (W && W.x === st.x) return; const q = project(st.x, st.y, .4); if (q.on) label('洞天福地', q.x, q.y + 4, COL.faith, 13); });
-  if (W) { const q = project(W.x, W.y, W.build > 0 ? 3 : 7.2); if (q.on) { if (W.build > 0) { label(`奇觀建造中　${Math.ceil(W.build)} 秒`, q.x, q.y - 10, COL.faith, 13); barAt(q, 70, W.hp / W.max, COL.hp); } else { label(`奇觀　存了 ${Math.floor(W.stored)}`, q.x, q.y - 10, COL.faith, 13); barAt(q, 70, W.hp / W.max, COL.hp); } } }
+  if (W) { const q = project(W.x, W.y, W.build > 0 ? 3 : 7.2); if (q.on) { if (W.build > 0) { label(`奇觀建造中　${Math.ceil(W.build)} 秒`, q.x, q.y - 10, COL.faith, 13); barAt(q, 70, W.hp / W.max, COL.hp); } else { label(`奇觀　存了 ${Math.floor(W.stored)}　吸收 ×${absorb().toFixed(1)}`, q.x, q.y - 10, COL.faith, 13); barAt(q, 70, W.hp / W.max, COL.hp); } } }
   let far = null, fd = 1e9; for (const f of seen) { const q = project(f.x, f.y, .6); if (!q.on) { const dd = dist(f, p); if (dd < fd) { fd = dd; far = f; } } }
   if (far) { const q = project(far.x, far.y, .6), ang = Math.atan2(q.y - vh / 2, q.x - vw / 2), r = Math.min(vw, vh) / 2 - 30; u2.save(); u2.translate(vw / 2 + Math.cos(ang) * r, vh / 2 + Math.sin(ang) * r); u2.rotate(ang); u2.fillStyle = COL.foe; u2.lineWidth = 3; u2.beginPath(); u2.moveTo(15, 0); u2.lineTo(-9, -10); u2.lineTo(-9, 10); u2.closePath(); u2.stroke(); u2.fill(); u2.restore(); }
   // 石板、狀態與按鈕
