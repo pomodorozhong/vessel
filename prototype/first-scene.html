@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:,">
+  <title>Vessel：第一個場景的十種畫面風格與戰鬥節奏</title>
+  <!-- 畫面草稿，不是引擎程式。用來挑畫面方向與節奏，不是最終美術。見 first-scene/README.md。 -->
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #111; }
+    body { --bg: rgba(0,0,0,.6); --fg: #eee; --accent: #fc6; --hp: #e55; --font: sans-serif; --radius: 4px; --border: 1px solid #888; --tablet: #ddd; --tablet-fg: #222;
+      font: 14px/1.45 var(--font); color: var(--fg); }
+    canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+    #overlay { pointer-events: none; }
+    .box { position: fixed; background: var(--bg); color: var(--fg); border: var(--border); border-radius: var(--radius); padding: 8px 12px; box-sizing: border-box; }
+    #tablet { top: 12px; left: 50%; transform: translateX(-50%); background: var(--tablet); color: var(--tablet-fg); text-align: center; padding: 6px 22px 8px; min-width: 150px; }
+    #tablet small { display: block; letter-spacing: .3em; font-size: 12px; opacity: .8; }
+    #clock { font-size: 30px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+    #status { left: 12px; bottom: 12px; width: 270px; }
+    .row { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
+    .bar { height: 10px; margin: 3px 0 7px; background: rgba(128,128,128,.35); border: 1px solid currentColor; }
+    .bar i { display: block; height: 100%; width: 50%; }
+    #hpFill { background: var(--hp); } #xpFill { background: var(--accent); }
+    #auto { font-size: 12px; opacity: .85; }
+    #label { right: 12px; bottom: 12px; width: min(430px, 44vw); font-size: 13px; }
+    #label h1 { margin: 0 0 4px; font-size: 18px; color: var(--accent); }
+    #label p { margin: 2px 0; } #label b { color: var(--accent); font-weight: 700; }
+    #label .note { font-size: 11px; opacity: .7; margin-top: 6px; }
+    #picker { right: 12px; top: 12px; font-size: 13px; }
+    #picker .nums { display: flex; gap: 4px; margin-bottom: 6px; }
+    #picker button { font: inherit; width: 30px; height: 28px; cursor: pointer; background: transparent; color: inherit; border: 1px solid currentColor; border-radius: var(--radius); padding: 0; }
+    #picker button.on { background: var(--accent); color: #111; border-color: var(--accent); font-weight: 700; }
+    #picker label { display: flex; justify-content: space-between; gap: 8px; margin: 3px 0; align-items: center; }
+    #picker select { font: inherit; background: var(--bg); color: inherit; border: 1px solid currentColor; max-width: 190px; }
+    #picker select option { background: #222; color: #eee; }
+    #picker .keys { font-size: 11px; opacity: .75; margin-top: 5px; }
+    #toast { top: 96px; left: 50%; transform: translateX(-50%); font-size: 16px; font-weight: 700; transition: opacity .3s; pointer-events: none; }
+    #fade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .35s; }
+    body.bare .box { display: none; }
+    #fail { display: none; position: fixed; inset: 0; background: #111; color: #eee; padding: 12vh 10vw; font: 16px/1.6 sans-serif; }
+  </style>
+</head>
+<body>
+  <canvas id="gl" tabindex="0"></canvas>
+  <canvas id="overlay"></canvas>
+  <div class="box" id="tablet"><small>萬軍神歌</small><div id="clock">17:00</div><small>殘響倒計時</small></div>
+  <div class="box" id="toast" style="opacity:0"></div>
+  <div class="box" id="status">
+    <div class="row"><span>神眷者</span><span id="hpText">100</span></div><div class="bar"><i id="hpFill"></i></div>
+    <div class="row"><span id="lvText">源質 0 · 等級 1</span><span id="xpText">0 / 20</span></div><div class="bar"><i id="xpFill"></i></div>
+    <div class="row"><span>己方 <b id="nAlly">0</b>　敵軍 <b id="nFoe">0</b>　擊殺 <b id="nKill">0</b></span></div>
+    <div id="auto"></div>
+  </div>
+  <div class="box" id="picker">
+    <div class="nums" id="nums"></div>
+    <label>風格 <select id="selStyle"></select></label>
+    <label>節奏 <select id="selPacing"></select></label>
+    <div class="keys">WASD／方向鍵：移動　1–9、0：切換版本　R：重來</div>
+  </div>
+  <div class="box" id="label"></div>
+  <div id="fade"></div>
+  <div id="fail"><h1>這個瀏覽器畫不出 3D 畫面</h1><p>這一頁需要支援 WebGL 2 的瀏覽器。</p></div>
+  <script type="module" src="/first-scene/main.ts"></script>
+</body>
+</html>

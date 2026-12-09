@@ -24,6 +24,7 @@ export default defineConfig({
         stage10: 'stage10.html', // Stage 10: combat sound (run 2)
         stage11: 'stage11.html', // Stage 11: everything at once (run 2)
         run2calib: 'run2-calib.html', // run 2: calibration loops for the allocation measurement (scripts/run2/heap.mjs)
+        firstScene: 'first-scene.html', // look-and-feel draft: the first scene in 10 styles and pacings (not engine code)
       },
     },
   },
