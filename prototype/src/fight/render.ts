@@ -160,6 +160,19 @@ export class FightRenderer {
     this.device.queue.writeBuffer(this.unitsBuf, 0, b, HEADER_F32 * 4, Math.min(units, this.maxUnits) * UNIT_F32 * 4);
   }
 
+  // A snapshot that is played through without being drawn still carries one-step flags (hit, strike, landed, got up).
+  // It is uploaded and the animation pass run once with no time passing, so those flags reach the animation state; the
+  // frame's own upload and passes follow in queue order.
+  ingest(b: ArrayBuffer, units: number, tickEnd: number) {
+    const d = this.device, D = this.frameData, n = Math.min(units, this.maxUnits);
+    this.uploadSnapshot(b, n);
+    D[O.a] = 1; D[O.a + 1] = 0; D[O.a + 2] = 0; D[O.a + 3] = n; D[O.b] = tickEnd; D[O.b + 1] = 0; D[O.b + 2] = 0; D[O.b + 3] = 0;
+    d.queue.writeBuffer(this.frameBuf, 0, D);
+    const enc = d.createCommandEncoder(), cp = enc.beginComputePass();
+    cp.setPipeline(this.cpl.anim); cp.setBindGroup(0, this.bg.anim); cp.dispatchWorkgroups(Math.ceil(n / 64)); cp.end();
+    d.queue.submit([enc.finish()]);
+  }
+
   // ---- effects fed from events
   sparks(x: number, y: number, z: number, count: number, speed: number, r: number, g: number, b: number, dx = 0, dy = 0, dust = false) {
     if (count <= 0 || this.emitterCount >= EMITTERS) return;

@@ -29,7 +29,9 @@ struct Frame {
 `;
 
 const UNITS = /* wgsl */`
-struct Unit { a: vec4f, b: vec4f, c: vec4f, d: vec4f }   // see protocol.ts
+// One snapshot entry (protocol.ts). The flags are a real u32 here: read through an f32 they would be denormal bit patterns,
+// which a GPU is allowed to flush to zero.
+struct Unit { a: vec4f, b: vec4f, c: vec4f, hp: f32, vz: f32, flags: u32, wind: f32 }
 const F_TEAM = 16u; const F_MOVING = 32u; const F_HIT = 64u; const F_STRIKE = 128u; const F_PLAYER = 256u; const F_GONE = 512u;
 const F_LANDED = 1024u; const F_GOTUP = 2048u; const F_BYPLAYER = 4096u;
 `;
@@ -93,7 +95,7 @@ fn ikArm(shoulder: vec3f, goal: vec3f, side: f32) -> Arm {
   let i = gid.x; let count = u32(frame.a.w);
   if (i >= count) { return; }
   let u = units[i]; var s = state[i];
-  let flags = bitcast<u32>(u.d.z); let st = flags & 15u; let isP = (flags & F_PLAYER) != 0u;
+  let flags = u.flags; let st = flags & 15u; let isP = (flags & F_PLAYER) != 0u;
   let base = i * ${PARTS}u;
   if ((flags & F_GONE) != 0u) {
     for (var k = 0u; k < ${PARTS}u; k++) { parts[base + k] = mat4x4f(vec4f(0.0), vec4f(0.0), vec4f(0.0), vec4f(0.0, 0.0, -100.0, 1.0)); }
@@ -146,7 +148,7 @@ fn ikArm(shoulder: vec3f, goal: vec3f, side: f32) -> Arm {
     let lf = select(0.0, AN(A_w_lean) * X * clamp(s.v[1].x / refv, -1.2, 1.2) + AN(A_w_accLean) * X * acc, grounded);
     let ls = select(0.0, AN(A_w_accLean) * X * clamp(s.v[1].y / refv, -1.0, 1.0) * 0.5 + AN(A_i_sway) * X * sin(time * 0.9 + id * 1.7) * (1.0 - mv), grounded);
     leanF = spring(leanF, lf, AN(A_s_freq), AN(A_s_damp), dt); leanS = spring(leanS, ls, AN(A_s_freq), AN(A_s_damp), dt);
-    sq = spring(sq, select(0.0, AN(A_s_stretch) * X * clamp(abs(u.d.y) / 18.0, 0.0, 1.0), air), AN(A_s_freq) * 1.6, AN(A_s_damp), dt);
+    sq = spring(sq, select(0.0, AN(A_s_stretch) * X * clamp(abs(u.vz) / 18.0, 0.0, 1.0), air), AN(A_s_freq) * 1.6, AN(A_s_damp), dt);
     // Tumble: in the air the sim's own rotation; on the ground a spring to lying flat or standing up.
     if (air) { tiltS = vec2f(rot, 0.0); }
     else {
@@ -182,9 +184,9 @@ fn ikArm(shoulder: vec3f, goal: vec3f, side: f32) -> Arm {
     twist = AN(A_w_sway) * X * s1 * mv;
     if (getT > 0.0) { let g = sin(PI * clamp(getT / max(0.05, AN(A_h_getup)), 0.0, 1.0)); crouch += 0.3 * g; T[2] += 1.1 * g; T[3] += 1.1 * g; T[4] += 0.8 * g; T[5] += 0.8 * g; }
     if (!isP) {
-      if (u.d.w >= 0.0) {
+      if (u.wind >= 0.0) {
         // A soldier strikes: raise the sword, twist back, sink a little.
-        let e = sstep(0.0, 1.0, u.d.w);
+        let e = sstep(0.0, 1.0, u.wind);
         T[5] = mix(T[5], 2.85, e); T[9] = mix(1.2, 0.6, e); twist -= AN(A_k_antic) * X * 0.6 * e; crouch += AN(A_k_crouch) * X * 0.6 * e;
       } else if (strike > 0.0) {
         let q = 1.0 - strike / 0.24; let e = 1.0 - pow(1.0 - q, AN(A_k_ease));
@@ -270,13 +272,13 @@ fn ikArm(shoulder: vec3f, goal: vec3f, side: f32) -> Arm {
   s.v[4] = vec4f(tiltS, strike, getT); s.v[5] = vec4f(wyS, wxS);
   for (var q = 0u; q < 14u; q++) { s.v[6u + q / 4u][q % 4u] = J[q]; }
   s.v[9].z = frame.b.x; s.v[9].w = 1.0;
-  s.v[16] = vec4f(flashT, squashT, pPh, u.d.y);
+  s.v[16] = vec4f(flashT, squashT, pPh, u.vz);
   state[i] = s;
 
   // ---- root: position, facing, tumble (every frame)
   let tilt = tiltS.x;
   var p = pos; p.z += scl * (0.3 + 0.5 * abs(cos(tilt)));
-  if (u.d.w < -1.0) { p.z -= 0.7 * max(0.0, 1.0 - (-1.0 - u.d.w) / min(0.6, frame.p2.z)); }
+  if (u.wind < -1.0) { p.z -= 0.7 * max(0.0, 1.0 - (-1.0 - u.wind) / min(0.6, frame.p2.z)); }
   if (wig && !isP) { let seed = i * 131u + u32(time * 240.0); p.x += (hash(seed) - 0.5) * 2.0 * frame.p.y; p.y += (hash(seed + 7u) - 0.5) * 2.0 * frame.p.y; }
   var axis = vec3f(u.c.z, u.c.w, 0.0);
   if (isP || dot(axis, axis) < 1e-6) { axis = Sd; }
@@ -570,9 +572,9 @@ const QUAD = array<vec2f, 6>(vec2f(0, 0), vec2f(1, 0), vec2f(1, 1), vec2f(0, 0),
 struct BOut { @builtin(position) pos: vec4f, @location(0) uv: vec2f, @location(1) hp: f32 }
 fn px(p: vec2f) -> vec2f { return p * 2.0 / frame.p3.zw; }
 @vertex fn barVs(@builtin(vertex_index) vi: u32, @builtin(instance_index) inst: u32) -> BOut {
-  let u = units[inst]; let flags = bitcast<u32>(u.d.z); var o: BOut; o.uv = QUAD[vi]; o.hp = u.d.x;
+  let u = units[inst]; let flags = u.flags; var o: BOut; o.uv = QUAD[vi]; o.hp = u.hp;
   let mode = frame.p3.y;
-  let hide = mode < 0.5 || (flags & (F_PLAYER | F_GONE)) != 0u || (flags & F_TEAM) == 0u || u.d.x <= 0.0 || (mode < 1.5 && u.d.x >= 1.0);
+  let hide = mode < 0.5 || (flags & (F_PLAYER | F_GONE)) != 0u || (flags & F_TEAM) == 0u || u.hp <= 0.0 || (mode < 1.5 && u.hp >= 1.0);
   if (hide) { o.pos = vec4f(0.0, 0.0, 2.0, 1.0); return o; }
   let c = frame.vp * vec4f(mix(u.a.xyz, u.b.xyz, frame.a.x) + vec3f(0.0, 0.0, 2.0), 1.0);
   let n = c.xy / c.w + px((QUAD[vi] - vec2f(0.5, 0.5)) * vec2f(36.0, 6.0));

@@ -55,7 +55,7 @@ function buildBooks() {
 
 // ---------------------------------------------------------------- 模擬 worker 與快照的交接
 let worker: Worker, clock: FightClock, renderer: FightRenderer | null = null;
-let clockDirty = false, paused = false, seed = q.has('seed') ? +q.get('seed')! : (Math.random() * 1e9) | 0;
+let clockDirty = false, paused = false, epoch = 1, seed = q.has('seed') ? +q.get('seed')! : (Math.random() * 1e9) | 0;
 let cur: Float32Array | null = null, curU: Uint32Array | null = null;   // 正在播放的那份快照
 let units = 0;
 const stepStat = new Stat(), lateStat = new Stat(), frameStat = new Stat(), encodeStat = new Stat(), inputStat = new Stat(60), aheadStat = new Stat();
@@ -65,13 +65,15 @@ const release = (b: ArrayBuffer) => worker.postMessage({ type: 'return', buffer:
 
 function pushParams() {
   for (let i = 0; i < SIM_KEYS.length; i++) simParams[i] = P[SIM_KEYS[i]];
-  worker.postMessage({ type: 'params', params: simParams, restart: needRestart, rescale: needRescale && !needRestart, seed });
+  if (needRestart) epoch++;
+  worker.postMessage({ type: 'params', params: simParams, restart: needRestart, rescale: needRescale && !needRestart, seed, epoch });
   if (needRestart) afterRestart();
   simDirty = needRestart = needRescale = false;
 }
 function pushClock() {
-  worker.postMessage({ type: 'clock', hz: P.simHz, timeScale: P.timeScale, paused });
-  clock.hz = P.simHz; clock.lagSteps = P.lagSteps; clockDirty = false;
+  // A hidden tab draws nothing, so the fight waits for it: the worker's timer would otherwise keep stepping.
+  worker.postMessage({ type: 'clock', hz: P.simHz, timeScale: P.timeScale, paused: paused || document.hidden });
+  clock.hz = P.simHz; clockDirty = false;
 }
 function afterRestart() {
   clock.reset(); cur = curU = null; renderer?.clearEffects();
@@ -81,7 +83,7 @@ function afterRestart() {
 function restart(s?: number) {
   seed = s ?? ((Math.random() * 1e9) | 0);
   for (let i = 0; i < SIM_KEYS.length; i++) simParams[i] = P[SIM_KEYS[i]];
-  worker.postMessage({ type: 'params', params: simParams, restart: true, seed });
+  worker.postMessage({ type: 'params', params: simParams, restart: true, seed, epoch: ++epoch });
   simDirty = needRestart = needRescale = false;
   afterRestart();
 }
@@ -206,6 +208,7 @@ function readInput(now: number) {
 }
 
 // ---------------------------------------------------------------- 主迴圈
+let frameMs = 16.7;   // a slow average of the time between frames
 let last = 0, time = 0, camX = 0, camY = 0, camInit = false, poseAcc = 0, frames = 0;
 const eye: [number, number, number] = [0, 0, 0], target: [number, number, number] = [0, 0, 0];
 let overlay: Overlay;
@@ -217,6 +220,10 @@ function frame(now: number) {
   if (clockDirty) pushClock();
   if (simDirty) pushParams();
   readInput(now);
+  // The lag is the slider's value, but never less than about two frames' worth of steps: with fewer steps waiting than one
+  // frame plays through, every late snapshot would show as a stutter (120 steps a second on a 60 Hz screen, for example).
+  if (rdt > 0 && rdt < 100) frameMs += (rdt - frameMs) * 0.05;
+  clock.lagSteps = Math.max(P.lagSteps, 2.2 * frameMs * P.simHz / 1000);
   clock.frame(paused ? 0 : rdt);
   if (!clock.current || !renderer || !cur || !curU) { overlay.update(now); return; }
   if (clock.changed) renderer.uploadSnapshot(clock.current, units);
@@ -227,7 +234,7 @@ function frame(now: number) {
   const k = 1 - Math.exp(-P.camLag * rs); camX += (px - camX) * k; camY += (py - camY) * k;
   const decay = Math.exp(-P.shakeDecay * rs);
   trauma *= decay; punch *= Math.exp(-9 * rs); kickX *= decay; kickY *= decay; kickPhase += rs;
-  if (impactT > 0) impactT -= rdt;
+  if (impactT > 0 && !paused) impactT -= rdt;
   const pit = P.camPitch * Math.PI / 180, t = time * P.shakeFreq * Math.PI * 2, amp = P.shakeAmp * trauma;
   const n1 = (Math.sin(t) + Math.sin(t * 1.73 + 1.3)) * 0.5, n2 = (Math.sin(t * 1.21 + 4.1) + Math.sin(t * 2.07 + 0.7)) * 0.5, n3 = Math.sin(t * 0.83 + 2.2);
   const osc = Math.cos(kickPhase * P.shakeFreq * Math.PI * 2) * P.shakeAmp * P.shakeDir * 0.7, rnd = amp * (1 - P.shakeDir) * 0.5;
@@ -256,7 +263,7 @@ function overlayLines(): string[] {
   return [
     `每格 ${fmt(f.med, 1)} ms（中位數），最慢 1% ${fmt(f.p99, 1)}　約 ${fmt(1000 / f.med, 0)} fps`,
     `模擬 ${P.simHz} Hz　${units} 人　每步 ${fmt(s.med)} ms，最慢 1% ${fmt(s.p99)}　晚到 ${fmt(l.p99)}`,
-    `快照 還沒播的 ${fmt(ah.med, 2)} 步（目標 ${fmt(P.lagSteps, 2)}，畫完這一格之後量）　沒得播 ${clock.starved} 格　丟掉 ${clock.dropped}`,
+    `快照 還沒播的 ${fmt(ah.med, 2)} 步（目標 ${fmt(clock.lagSteps, 2)}，畫完這一格之後量）　沒得播 ${clock.starved} 格　丟掉 ${clock.dropped}`,
     `出招到畫面開始動 ${fmt(i.med, 0)} ms，最慢 ${fmt(i.max, 0)}`,
     `主執行緒編碼 ${fmt(e.med)} ms，最慢 1% ${fmt(e.p99)}　繪製呼叫 ${renderer?.drawCalls ?? 0}`,
     renderer?.timer.enabled ? `GPU ${fmt(gpuTotal)} ms　` + PASSES.map((p, k) => `${p} ${fmt(g[k].med)}`).join('　') : 'GPU 時間：這個瀏覽器沒有 timestamp-query',
@@ -281,17 +288,19 @@ async function boot() {
     hud(cur, curU);
   };
   clock.onEnd = onSpanEnd;
+  clock.onSkip = (b) => { const u = new Uint32Array(b, 0, HEADER_F32); renderer?.ingest(b, u[H_N], u[1]); };
+  document.addEventListener('visibilitychange', () => { clockDirty = true; if (document.hidden) pushClock(); });
   worker.onmessage = (e) => {
     const m = e.data;
-    if (m.type === 'snapshot') clock.onSnapshot(m.buffer);
+    if (m.type === 'snapshot') { if (m.epoch === epoch) clock.onSnapshot(m.buffer); else release(m.buffer); }   // a snapshot of a fight that was restarted: hand it straight back
     else if (m.type === 'ready') { if (m.paramCount !== SIM_KEYS.length) console.error(`sim expects ${m.paramCount} params, the page sends ${SIM_KEYS.length}`); }
-    else if (m.type === 'idle') { afterRestart(); idleResolve?.({ times: Array.from(m.times as Float32Array), ms: m.ms }); idleResolve = null; }
+    else if (m.type === 'idle') { epoch = m.epoch; afterRestart(); idleResolve?.({ times: Array.from(m.times as Float32Array), ms: m.ms }); idleResolve = null; }
   };
   const modP = WebAssembly.compileStreaming(fetch(fightUrl));
   const gpuP = initGpu(canvas);
   for (let i = 0; i < SIM_KEYS.length; i++) simParams[i] = P[SIM_KEYS[i]];
   const mod = await modP;
-  worker.postMessage({ type: 'init', module: mod, capPerSide: CAP_PER_SIDE, params: simParams, hz: P.simHz, seed });
+  worker.postMessage({ type: 'init', module: mod, capPerSide: CAP_PER_SIDE, params: simParams, hz: P.simHz, seed, epoch });
   pushClock(); simDirty = needRestart = needRescale = false;
   try {
     const gpu = await gpuP;
@@ -311,7 +320,7 @@ async function boot() {
 (window as any).__fight = {
   P, A, get feel() { return feel; }, get anim() { return anim; }, attack, restart, showTab,
   move(x: number, y: number) { keys.KeyD = x > 0; keys.KeyA = x < 0; keys.KeyW = y > 0; keys.KeyS = y < 0; },
-  idle(seeds: number[]) { return new Promise((res) => { idleResolve = res; worker.postMessage({ type: 'idle', seeds, hz: P.simHz, seed }); }); },
+  idle(seeds: number[]) { return new Promise((res) => { idleResolve = res; worker.postMessage({ type: 'idle', seeds, hz: P.simHz, seed, epoch: epoch + 1 }); }); },
   stats() {
     const s = (x: Stat) => x.summary();
     return { frames, units, frame: s(frameStat), step: s(stepStat), late: s(lateStat), encode: s(encodeStat), input: s(inputStat), ahead: s(aheadStat), gpu: Object.fromEntries(PASSES.map((p, i) => [p, s(gpuStat[i])])),

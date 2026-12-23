@@ -38,9 +38,11 @@ export const F_TEAM = 1 << 4, F_MOVING = 1 << 5, F_HIT = 1 << 6, F_STRIKE = 1 <<
 export const EV_HIT = 0, EV_IMPACT = 1, EV_SWING = 2, EV_DASH_END = 3, EV_SLAM = 4, EV_LAND = 5, EV_CLASH = 6, EV_CHAIN = 7, EV_PLAYER_HURT = 8;
 
 // Worker messages.
-//   to worker:   { type: 'init', module, capPerSide, params: Float32Array, hz, seed }
-//                { type: 'params', params: Float32Array, restart?: boolean, rescale?: boolean }
+//   to worker:   { type: 'init', module, capPerSide, params: Float32Array, hz, seed, epoch }
+//                { type: 'params', params: Float32Array, restart?: boolean, rescale?: boolean, seed, epoch }
 //                { type: 'clock', hz?, timeScale?, paused? }
 //                { type: 'input', seq, mx, my, aimX, aimY, hasAim, attack }
-//                { type: 'restart', seed }   { type: 'return', buffer }   { type: 'idle', seeds, hz }
-//   from worker: { type: 'ready', paramCount }   { type: 'snapshot', buffer }   { type: 'idle', times: Float32Array }
+//                { type: 'return', buffer }   { type: 'idle', seeds, hz, seed, epoch }
+//   from worker: { type: 'ready', paramCount }   { type: 'snapshot', buffer, epoch }   { type: 'idle', times: Float32Array, epoch }
+// epoch numbers the fight: the page raises it on every restart and ignores snapshots that carry an older one, because
+// snapshots of the old fight can still be in flight when the page has already reset its clock.

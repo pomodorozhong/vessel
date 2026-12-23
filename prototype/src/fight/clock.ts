@@ -25,6 +25,10 @@ export class FightClock {
   onTake: ((b: ArrayBuffer) => void) | null = null;   // called once per snapshot, when it starts playing
   onEnd: ((b: ArrayBuffer) => void) | null = null;    // called once per snapshot, when its span has played (before any hold)
   private endFired = true;
+  // Called for a snapshot that is played through inside one frame and so never drawn (sim faster than the display, or
+  // catching up): the renderer still has to see its one-step flags.
+  onSkip: ((b: ArrayBuffer) => void) | null = null;
+  private drawn = true;
 
   constructor(public hz: number, public lagSteps: number, private maxQueue_: number, private release: (b: ArrayBuffer) => void) {}
 
@@ -40,8 +44,8 @@ export class FightClock {
     if (this.queue.length > this.maxQueue) this.maxQueue = this.queue.length;
   }
   private take(b: ArrayBuffer) {
-    if (this.current) { if (!this.endFired) this.onEnd?.(this.current); this.release(this.current); }
-    this.current = b; this.changed = true; this.endFired = false;
+    if (this.current) { if (!this.drawn) this.onSkip?.(this.current); if (!this.endFired) this.onEnd?.(this.current); this.release(this.current); }
+    this.current = b; this.changed = true; this.endFired = false; this.drawn = false;
     const f = new Float32Array(b, 0, 32);
     this.span = Math.max(1, f[H_SPAN]); this.hold = Math.max(0, f[H_HOLD]);
     this.rate = (1000 / this.hz) / this.span;
@@ -54,11 +58,13 @@ export class FightClock {
       if (this.queue.length < this.lagSteps) return;
       this.take(this.queue.shift()!); this.pos = 0; this.started = true;
     }
-    // Far behind after a stall (a hidden tab, a long pause): skip ahead to the newest snapshots at once.
-    while (this.queue.length > this.lagSteps + 5) { this.take(this.queue.shift()!); this.pos = 0; this.dropped++; }
-    // Steer by at most 5% of speed towards the target lag. Nothing is steered during a hit stop: the hold has a set length.
+    // More than two and a half steps over the target lag (a stall on this thread): skip to the target at once, so the
+    // delay to the screen is back to normal on the next frame. A hit stop cannot trigger this: nothing arrives during one.
+    if (this.ahead - this.lagSteps > 2.5) while (this.queue.length > this.lagSteps) { this.take(this.queue.shift()!); this.pos = 0; this.dropped++; }
+    // Otherwise steer gently: slow down by at most 5%, speed up by at most 12%. Nothing is steered during a hit stop: the
+    // hold has a set length.
     const err = this.ahead - this.lagSteps;
-    const adv = this.pos >= this.span ? dt : dt * (1 + Math.max(-0.05, Math.min(0.05, err * 0.12)));
+    const adv = this.pos >= this.span ? dt : dt * (1 + Math.max(-0.05, Math.min(0.12, err * 0.12)));
     let before = Math.min(this.pos, this.span);
     this.pos += adv;
     while (this.pos >= this.span + this.hold && this.queue.length) {
@@ -73,6 +79,7 @@ export class FightClock {
     this.simDt += Math.max(0, inSpan - before) / this.span / this.hz;
     this.alpha = inSpan / this.span;
     this.holding = this.pos >= this.span && this.hold > 0 && this.pos < this.span + this.hold;
+    this.drawn = true;
   }
-  reset() { for (const b of this.queue) this.release(b); this.queue.length = 0; if (this.current) this.release(this.current); this.current = null; this.started = false; this.pos = 0; this.endFired = true; }
+  reset() { for (const b of this.queue) this.release(b); this.queue.length = 0; if (this.current) this.release(this.current); this.current = null; this.started = false; this.pos = 0; this.endFired = true; this.drawn = true; }
 }

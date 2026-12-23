@@ -17,6 +17,8 @@ let next = 0, timer: ReturnType<typeof setTimeout> | 0 = 0;
 let slowLeft = 0, slowScale = 1;      // slow motion still to play, in real ms
 let seq = 0, mx = 0, my = 0, aimX = 0, aimY = 0, hasAim = 0, attack = 0;
 let poolMisses = 0;
+let epoch = 0;                        // which fight this is; the page ignores snapshots of an earlier one
+let early: unknown[] | null = [];     // messages that arrived while the module was still loading
 const MAX_CATCHUP = 4, DROP_AFTER = 8;
 
 function setParams(p: Float32Array) { new Float32Array(mem.buffer, ex.params_ptr(), p.length).set(p); }
@@ -31,7 +33,7 @@ function send(spanMs: number, lateMs: number, stepMs: number): number {
   u[H_SEQ] = seq; f[H_STEP_MS] = stepMs; f[H_SPAN] = spanMs; f[H_LATE] = lateMs; f[H_HOLD] = hold;
   if (u[H_FLAGS] & 8) { slowLeft = f[H_SLOW_DUR] * 1000; slowScale = Math.max(0.05, f[H_SLOW_SCALE]); }
   new Float64Array(buf, 0, 16)[H_SENT_F64] = performance.timeOrigin + performance.now();
-  scope.postMessage({ type: 'snapshot', buffer: buf, used }, [buf]);
+  scope.postMessage({ type: 'snapshot', buffer: buf, used, epoch }, [buf]);
   return hold;
 }
 
@@ -60,19 +62,25 @@ function loop() {
   timer = setTimeout(loop, Math.max(0, next - performance.now()));
 }
 
-scope.onmessage = async (e: MessageEvent) => {
-  const d = e.data;
+// A new fight: the schedule starts now, and nothing pressed or pending in the old fight carries over.
+function newFight(seed: number, n: number) { ex.restart(seed); epoch = n; slowLeft = 0; attack = 0; next = performance.now(); }
+
+scope.onmessage = (e: MessageEvent) => void handle(e.data);
+async function handle(d: any) {
+  if (d.type !== 'init' && !ex) { early?.push(d); return; }
   if (d.type === 'init') {
     const inst = await WebAssembly.instantiate(d.module as WebAssembly.Module, {});
     ex = inst.exports; mem = ex.memory;
     ex.init(d.capPerSide);
     setParams(d.params); hz = d.hz;
-    ex.restart(d.seed);
+    newFight(d.seed, d.epoch);
     scope.postMessage({ type: 'ready', paramCount: ex.param_count() });
-    running = true; next = performance.now(); loop();
+    running = true; loop();
+    const waiting = early ?? []; early = null;
+    for (const m of waiting) await handle(m);
   } else if (d.type === 'params') {
     setParams(d.params);
-    if (d.restart) { ex.restart(d.seed); slowLeft = 0; }
+    if (d.restart) newFight(d.seed, d.epoch);
     else if (d.rescale) ex.rescale_hp();
   } else if (d.type === 'clock') {
     if (d.hz) hz = d.hz;
@@ -81,8 +89,6 @@ scope.onmessage = async (e: MessageEvent) => {
   } else if (d.type === 'input') {
     seq = d.seq; mx = d.mx; my = d.my; aimX = d.aimX; aimY = d.aimY; hasAim = d.hasAim ? 1 : 0;
     if (d.attack) attack = d.attack;
-  } else if (d.type === 'restart') {
-    ex.restart(d.seed); slowLeft = 0; next = performance.now();
   } else if (d.type === 'return') {
     if (pool.length < 12) pool.push(d.buffer);
   } else if (d.type === 'idle') {
@@ -91,7 +97,7 @@ scope.onmessage = async (e: MessageEvent) => {
     const t0 = performance.now();
     for (let i = 0; i < seeds.length; i++) times[i] = ex.run_idle(seeds[i], d.hz, 1500);
     const ms = performance.now() - t0;
-    ex.restart(d.seed ?? 1); next = performance.now();
-    scope.postMessage({ type: 'idle', times, ms, poolMisses });
+    newFight(d.seed ?? 1, d.epoch);
+    scope.postMessage({ type: 'idle', times, ms, poolMisses, epoch });
   }
-};
+}

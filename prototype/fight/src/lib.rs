@@ -47,7 +47,7 @@ pub const ST_AIR: u8 = 2;
 pub const ST_DOWN: u8 = 3;
 pub const ST_DEAD: u8 = 4;
 
-// Per-step flags in the snapshot (bits 8 and up of a unit's packed word).
+// Flags in a unit's packed word in the snapshot (bits 0-3 are the state). HIT, STRIKE, LANDED and GOTUP last one step.
 pub const F_TEAM: u32 = 1 << 4;
 pub const F_MOVING: u32 = 1 << 5;
 pub const F_HIT: u32 = 1 << 6; // took a hit this step (flash, flinch)
@@ -78,7 +78,7 @@ pub const MAX_EVENTS: usize = 1024;
 #[inline] fn hyp(x: f32, y: f32) -> f32 { (x * x + y * y).sqrt() }
 
 #[derive(Clone, Copy, Default)]
-struct Act { kind: u32, ph: u32, t: f32, prog: f32, side: f32, id: u32, n: u32, first: bool, slow: bool, sx: f32, sy: f32, trav: f32 }
+struct Act { kind: u32, ph: u32, t: f32, prog: f32, prog0: f32, side: f32, id: u32, n: u32, first: bool, slow: bool, sx: f32, sy: f32, trav: f32 }
 
 pub struct Sim {
     pub p: [f32; NP],
@@ -357,7 +357,7 @@ impl Sim {
             if let Some(b) = best { dir += wrap(b - dir) * assist; }
         }
         self.face[0] = dir; self.swing_side = -self.swing_side; self.threat_t = 10.0; self.act_id += 1;
-        self.act = Some(Act { kind, ph: 0, t: 0.0, prog: 0.0, side: self.swing_side, id: self.act_id, n: 0, first: true, slow: false, sx: self.x[0], sy: self.y[0], trav: 0.0 });
+        self.act = Some(Act { kind, ph: 0, t: 0.0, prog: 0.0, prog0: 0.0, side: self.swing_side, id: self.act_id, n: 0, first: true, slow: false, sx: self.x[0], sy: self.y[0], trav: 0.0 });
     }
     fn player_step(&mut self, dt: f32) {
         if self.threat_t > 0.0 { self.threat_t -= dt; }
@@ -375,7 +375,7 @@ impl Sim {
             } else { self.moving[0] = false; }
             return;
         };
-        self.moving[0] = false; a.t += dt;
+        self.moving[0] = false; a.t += dt; a.prog0 = a.prog;
         let (fx, fy) = (self.face[0].sin(), self.face[0].cos());
         let ms = |s: &Sim, k: K| s.g(k) / 1000.0;
         match a.kind {
@@ -383,7 +383,7 @@ impl Sim {
                 let (wind, act, rec) = (ms(self, K::a1_wind), ms(self, K::a1_active).max(0.001), ms(self, K::a1_rec));
                 let arc = self.g(K::a1_arc) * PI / 180.0;
                 if a.ph < 2 { let v = self.g(K::a1_lunge) / (wind + act).max(0.02); self.x[0] += fx * v * dt; self.y[0] += fy * v * dt; }
-                if a.ph == 0 && a.t >= wind { a.ph = 1; a.t -= wind; self.event(EV_SWING, 1, 0, [self.x[0], self.y[0], self.face[0], a.side, 0.0]); }
+                if a.ph == 0 && a.t >= wind { a.ph = 1; a.t -= wind; a.prog = 0.0; a.prog0 = 0.0; self.event(EV_SWING, 1, 0, [self.x[0], self.y[0], self.face[0], a.side, 0.0]); }
                 if a.ph == 1 {
                     let prog = (a.t / act).min(1.0); a.prog = prog;
                     let range = self.g(K::a1_range);
@@ -409,7 +409,7 @@ impl Sim {
             }
             2 => {
                 let (wind, rec) = (ms(self, K::a2_wind), ms(self, K::a2_rec));
-                if a.ph == 0 && a.t >= wind { a.ph = 1; a.t = 0.0; a.sx = self.x[0]; a.sy = self.y[0]; self.event(EV_SWING, 2, 0, [self.x[0], self.y[0], self.face[0], a.side, 0.0]); }
+                if a.ph == 0 && a.t >= wind { a.ph = 1; a.t = 0.0; a.prog = 0.0; a.prog0 = 0.0; a.sx = self.x[0]; a.sy = self.y[0]; self.event(EV_SWING, 2, 0, [self.x[0], self.y[0], self.face[0], a.side, 0.0]); }
                 else if a.ph == 1 {
                     let dist = self.g(K::a2_dist);
                     let step_d = (self.g(K::a2_speed) * dt).min(dist - a.trav);
@@ -433,7 +433,7 @@ impl Sim {
             }
             _ => {
                 let (wind, air, rec) = (ms(self, K::a3_wind), ms(self, K::a3_air).max(0.001), ms(self, K::a3_rec));
-                if a.ph == 0 && a.t >= wind { a.ph = 1; a.t = 0.0; self.invuln = true; self.event(EV_SWING, 3, 0, [self.x[0], self.y[0], self.face[0], a.side, 0.0]); }
+                if a.ph == 0 && a.t >= wind { a.ph = 1; a.t = 0.0; a.prog = 0.0; a.prog0 = 0.0; self.invuln = true; self.event(EV_SWING, 3, 0, [self.x[0], self.y[0], self.face[0], a.side, 0.0]); }
                 else if a.ph == 1 {
                     let s = (a.t / air).min(1.0); a.prog = s;
                     self.z[0] = 4.0 * self.g(K::a3_jumpH) * s * (1.0 - s);
@@ -571,7 +571,7 @@ impl Sim {
         h[6] = self.freeze_ms; h[7] = self.p[K::slowDur as usize]; h[8] = self.p[K::slowScale as usize];
         h[9] = self.hp[0] / self.max_hp[0]; h[10] = self.combo as f32; h[11] = self.ko as f32; h[12] = ca as f32; h[13] = cb as f32; h[14] = self.t;
         match self.act {
-            Some(a) => { h[16] = a.kind as f32; h[17] = a.ph as f32; h[18] = (a.t - dt).max(0.0); h[19] = a.t; h[20] = a.prog; h[21] = a.prog; h[22] = a.side; h[23] = a.id as f32; }
+            Some(a) => { h[16] = a.kind as f32; h[17] = a.ph as f32; h[18] = (a.t - dt).max(0.0); h[19] = a.t; h[20] = a.prog0; h[21] = a.prog; h[22] = a.side; h[23] = a.id as f32; }
             None => { h[16] = 0.0; h[17] = 0.0; h[18] = 0.0; h[19] = 0.0; h[20] = 0.0; h[21] = 0.0; h[22] = self.swing_side; h[23] = 0.0; }
         }
         for i in 0..self.n {
