@@ -10,6 +10,7 @@
 | `world-map.html` | 世界地圖：選地區、全球時間、對手擴張、反攻。不打實際的戰鬥，一局的結果由使用者指定 | 路徑一第 2、10 步，路徑二第 3、8 步，路徑三 |
 | `sim.cjs` | 不畫圖跑 `world-map.html` 的規則，九種自動打法各 300 場 | |
 | `busy.cjs` | 量反攻實際發生的次數與丟掉地盤的比例 | |
+| `extra.cjs` | 補跑幾個單項的數字：對手第一塊地盤與擴張的時間、只進攻與混合打法的分數、地盤帶來的信仰之力 | |
 
 同一個場景的十種畫面風格與戰鬥節奏不在這裡，在 [prototype/first-scene/](../first-scene/README.md)：它也是草稿，但在建置流程裡，會部署到 GitHub Pages。
 
@@ -21,9 +22,10 @@
 ```
 node prototype/drafts/sim.cjs prototype/drafts/world-map.html
 node prototype/drafts/busy.cjs prototype/drafts/world-map.html
+node prototype/drafts/extra.cjs prototype/drafts/world-map.html
 ```
 
-- 兩支腳本的副檔名是 `.cjs`：`prototype/package.json` 把 `.js` 當成 ES module，而腳本用的是 `require`。
+- 腳本的副檔名是 `.cjs`：`prototype/package.json` 把 `.js` 當成 ES module，而腳本用的是 `require`。
 
 ## 注意
 
