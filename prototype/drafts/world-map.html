@@ -25,8 +25,9 @@ button:disabled{opacity:.45;cursor:not-allowed}
 html,body{height:100%;margin:0}
 body{background:var(--night);color:var(--text);font-family:var(--body);font-size:14px;display:flex;flex-direction:column}
 .bar{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
-.app{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 350px}
-.stage{position:relative;min-width:0;min-height:0;overflow:hidden;background:radial-gradient(ellipse at 50% 40%,#1b2530 0%,var(--night) 75%)}
+/* 最小高度讓地圖不會被壓扁：視窗太矮或展開調整面板時，改成整頁捲動 */
+.app{flex:1 1 0;min-height:500px;display:grid;grid-template-columns:minmax(0,1fr) 350px}
+.stage{container:stage/size;position:relative;min-width:0;min-height:0;overflow:hidden;background:radial-gradient(ellipse at 50% 40%,#1b2530 0%,var(--night) 75%)}
 .map{position:absolute;top:104px;bottom:72px;left:max(48px,env(safe-area-inset-left,0px));right:48px}
 .map svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .map .blob{fill:var(--land);transition:fill .5s}
@@ -135,11 +136,14 @@ a{color:var(--echo)}
   .stage{height:520px}
   .map{top:96px;bottom:60px;left:max(40px,env(safe-area-inset-left,0px));right:40px}
   .panel{border-left:0;border-top:1px solid var(--line);overflow:visible}
+  .outs{grid-template-columns:1fr}
+}
+/* 舞台矮的時候（視窗矮、展開調整面板、窄視窗的 520px）石印和石板縮小，標籤才不會碰到下面的石印 */
+@container stage (max-height:580px){
   .node{width:54px;height:54px;margin:-27px 0 0 -27px}
   .node .t{font-size:12px}.node.done .t{font-size:17px}
   .node .n{font-size:11px}
   .tablet b{font-size:24px}.tablet{padding:6px 16px 8px}
-  .outs{grid-template-columns:1fr}
 }
 </style>
 
@@ -770,8 +774,9 @@ addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('veil').hidden
 // 地圖的上下邊界讓開石板和圖例：神明多時圖例會換行，石板也會隨內容變高，不讓它們蓋到最上面的石印和最下面的地名
 function fitMap() {
   const st = $('map').parentElement.getBoundingClientRect(), tb = document.querySelector('.tablet').getBoundingClientRect(), lg = $('legend').getBoundingClientRect();
-  $('map').style.top = Math.max(104, tb.bottom - st.top + 34) + 'px';
-  $('map').style.bottom = Math.max(72, st.bottom - lg.top + 60) + 'px';
+  const half = nodes[0].offsetWidth / 2;   // 石印縮小時，上下要讓的空間也跟著少
+  $('map').style.top = Math.max(half + 69, tb.bottom - st.top + half - 1) + 'px';
+  $('map').style.bottom = Math.max(half + 37, st.bottom - lg.top + half + 25) + 'px';
 }
 new ResizeObserver(fitMap).observe($('legend'));
 new ResizeObserver(fitMap).observe(document.querySelector('.tablet'));
