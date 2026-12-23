@@ -12,3 +12,4 @@ stage5/tools/bc7tool/target
 stage5/.deploys
 combat/target
 combat-rapier/target
+fight/target
