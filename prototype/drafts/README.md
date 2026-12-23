@@ -28,6 +28,8 @@ node prototype/drafts/busy.cjs prototype/drafts/world-map.html
 
 ## 戰鬥手感調整場
 
+這一份是試數值用的草稿，用現成的函式庫畫，量不出真正的效能。照技術方向的架構重做的版本在 [prototype/src/fight/](../src/fight/README.md)（`fight.html`），兩邊用同一套參數與預設。
+
 `fight-juice.html` 用來調兩件事，面板上各占一個分頁，數值互不影響：
 
 - **打擊手感**：打擊停頓、衝擊畫格、鏡頭震動、敵人的體力與重量、重力、聲音。

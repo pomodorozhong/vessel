@@ -7,8 +7,9 @@
   "scripts": {
     "wasm": "node scripts/build-wasm.mjs",
     "wasm:combat": "node scripts/build-combat.mjs",
+    "wasm:fight": "node scripts/build-fight.mjs",
     "dev": "vite",
-    "build": "node scripts/build-wasm.mjs && node scripts/build-combat.mjs && node scripts/build-chunks.mjs && tsc --noEmit && vite build",
+    "build": "node scripts/build-wasm.mjs && node scripts/build-combat.mjs && node scripts/build-fight.mjs && node scripts/build-chunks.mjs && tsc --noEmit && vite build",
     "preview": "vite preview"
   },
   "devDependencies": {

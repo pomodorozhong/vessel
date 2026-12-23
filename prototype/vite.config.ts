@@ -25,6 +25,7 @@ export default defineConfig({
         stage11: 'stage11.html', // Stage 11: everything at once (run 2)
         run2calib: 'run2-calib.html', // run 2: calibration loops for the allocation measurement (scripts/run2/heap.mjs)
         firstScene: 'first-scene.html', // look-and-feel draft: the first scene in 10 styles and pacings (not engine code)
+        fight: 'fight.html',    // the combat feel scene on the agreed architecture: WASM sim in a worker, our WebGPU renderer, worklet mixer
         fightJuice: 'drafts/fight-juice.html', // combat feel draft: a 30 v 30 fight with 10 feel presets and a slider panel (not engine code)
       },
     },

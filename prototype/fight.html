@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Vessel：戰鬥手感調整場</title>
+<!-- 戰鬥手感調整場，照 docs/tech-direction.md 的架構跑：Rust/WASM 的模擬在 worker 裡、自己的 WebGPU 繪製、AudioWorklet 混音。見 src/fight/README.md。 -->
+<style>
+:root{
+  color-scheme:dark;
+  --night:#12161b; --slab:#1b2128; --slab2:#242b34; --line:#3b444f;
+  --text:#e8e4d8; --soft:#a9b1ba; --echo:#f0c468; --ally:#6fb1ea; --foe:#e2604c; --hp:#7fc98a;
+  --body:"Noto Sans TC","Microsoft JhengHei","PingFang TC",sans-serif;
+}
+[hidden]{display:none!important}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--night);color:var(--text);font-family:var(--body);font-size:13px;display:flex;overflow:hidden}
+#stage{position:relative;flex:1 1 auto;min-width:0;background:#000;overflow:hidden}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;outline:none}
+.hud{position:absolute;pointer-events:none;text-shadow:0 1px 2px rgba(0,0,0,.8);font-variant-numeric:tabular-nums}
+#vitals{top:12px;left:14px;width:220px}
+#vitals span{display:flex;justify-content:space-between;font-size:12px}
+.track{height:9px;background:rgba(10,14,20,.6);border:1px solid rgba(0,0,0,.6);border-radius:2px;overflow:hidden;margin-top:3px}
+.track div{height:100%;width:100%;background:var(--hp)}
+#score{top:10px;left:50%;transform:translateX(-50%);text-align:center;padding:6px 18px 8px;background:rgba(18,22,27,.72);border:1px solid var(--line);border-radius:3px}
+#score b{font-size:26px;line-height:1.1;display:block}
+#score i{font-style:normal;font-size:13px}
+#score .a{color:var(--ally);font-weight:700}#score .f{color:var(--foe);font-weight:700}
+#combo{right:18px;top:16px;text-align:right}
+#combo .ko{font-size:40px;font-weight:900;color:var(--echo);line-height:1;display:inline-block;transform-origin:right center}
+#combo .ko small{font-size:14px;font-weight:700;margin-left:4px;color:var(--text)}
+#combo .chain{font-size:24px;font-weight:900;color:#fff;margin-top:6px;display:inline-block;transform-origin:right center}
+#combo .chain small{font-size:12px;font-weight:500;margin-left:4px;color:var(--soft)}
+#moves{left:50%;bottom:12px;transform:translateX(-50%);display:flex;gap:8px}
+#moves div{min-width:92px;padding:6px 10px;background:rgba(18,22,27,.72);border:1px solid var(--line);border-radius:3px;text-align:center}
+#moves div.on{border-color:var(--echo);background:rgba(240,196,104,.22)}
+#moves b{display:block;font-size:14px}#moves small{color:var(--soft);font-size:11px}
+#help{left:14px;bottom:12px;font-size:12px;color:var(--soft);line-height:1.7}
+kbd{display:inline-block;min-width:18px;padding:0 4px;border:1px solid var(--line);border-radius:3px;background:rgba(18,22,27,.8);color:var(--text);font:inherit;font-size:11px;text-align:center}
+#banner{left:50%;top:38%;transform:translate(-50%,-50%);text-align:center;padding:16px 40px;background:rgba(18,22,27,.85);border:1px solid var(--echo);border-radius:4px}
+#banner h1{margin:0 0 4px;font-size:30px;color:var(--echo)}#banner p{margin:0;color:var(--soft)}
+#presetTag{left:14px;top:62px;font-size:13px;line-height:1.6;color:var(--echo);font-weight:700}
+#overlay{position:absolute;left:14px;top:112px;padding:6px 8px;background:rgba(0,0,0,.66);color:#ddd;font:12px/1.4 ui-monospace,Consolas,monospace;white-space:pre;pointer-events:none}
+#unsupported{display:none;position:absolute;inset:0;background:var(--night);padding:12vh 10vw;font-size:16px;line-height:1.7}
+#unsupported h1{font-size:24px;margin:0 0 8px}
+#panelBtn{position:absolute;right:8px;bottom:8px;pointer-events:auto;font:inherit;font-size:12px;padding:4px 10px;background:rgba(18,22,27,.8);color:var(--text);border:1px solid var(--line);border-radius:3px;cursor:pointer}
+
+#panel{flex:0 0 372px;display:flex;flex-direction:column;background:var(--slab);border-left:1px solid var(--line);min-height:0}
+#tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+#tabs button{font:inherit;font-size:14px;font-weight:700;padding:7px 4px;background:var(--slab2);color:var(--soft);border:1px solid var(--line);border-radius:3px;cursor:pointer}
+#tabs button.on{background:var(--text);color:#111;border-color:var(--text)}
+.book{flex:1 1 auto;min-height:0;overflow-y:auto}
+.bhead{padding:10px 12px 10px;border-bottom:1px solid var(--line)}
+#book-anim .presets{grid-template-columns:repeat(4,1fr)}
+#book-anim .presets button.on{background:var(--ally);border-color:var(--ally)}
+#io{border-top:1px solid var(--line);flex:0 0 auto}#io summary{cursor:pointer;padding:7px 12px;font-weight:700;background:var(--slab2)}#io summary small{font-weight:400;color:var(--soft);margin-left:6px}
+body.nopanel #panel{display:none}
+#panel header{padding:10px 12px 8px;border-bottom:1px solid var(--line)}
+#panel h2{margin:0 0 8px;font-size:13px;letter-spacing:.08em;color:var(--soft)}
+.presets{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+.presets button{font:inherit;font-size:11px;line-height:1.25;padding:5px 2px;background:var(--slab2);color:var(--text);border:1px solid var(--line);border-radius:3px;cursor:pointer;min-height:42px}
+.presets button b{display:block;font-size:13px;color:var(--soft)}
+.presets button.on{background:var(--echo);color:#111;border-color:var(--echo);font-weight:700}
+.presets button.on b{color:#111}
+.presets button.dirty::after{content:"●";color:var(--foe);font-size:8px;margin-left:2px;vertical-align:top}
+.pdesc{margin:8px 0 0;font-size:12px;line-height:1.55;color:var(--soft);min-height:56px}
+.pdesc b{color:var(--echo)}
+.tools{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+.tools button,.io button{font:inherit;font-size:12px;padding:4px 8px;background:var(--slab2);color:var(--text);border:1px solid var(--line);border-radius:3px;cursor:pointer}
+.tools button:hover,.io button:hover,.presets button:hover,#tabs button:hover{border-color:var(--echo)}
+#search{flex:1 1 120px;min-width:0;font:inherit;font-size:12px;padding:5px 8px;background:var(--night);color:var(--text);border:1px solid var(--line);border-radius:3px}
+.groups{padding:0 0 24px}
+.groups details{border-bottom:1px solid var(--line)}
+.groups summary{cursor:pointer;padding:7px 12px;font-weight:700;font-size:13px;background:var(--slab2);user-select:none}
+.groups summary small{font-weight:400;color:var(--soft);margin-left:6px}
+.row{display:grid;grid-template-columns:1fr 62px;gap:2px 8px;padding:5px 12px 6px;align-items:center}
+.row:hover{background:rgba(255,255,255,.03)}
+.row .nm{font-size:12px;cursor:default}
+.row .nm small{color:var(--soft);margin-left:4px}
+.row .val{font:inherit;font-size:12px;width:100%;padding:2px 4px;text-align:right;background:var(--night);color:var(--text);border:1px solid var(--line);border-radius:2px;font-variant-numeric:tabular-nums}
+.row input[type=range]{grid-column:1 / 3;width:100%;margin:0;accent-color:var(--soft)}
+.row select{grid-column:1 / 3;font:inherit;font-size:12px;padding:3px;background:var(--night);color:var(--text);border:1px solid var(--line);border-radius:2px}
+.row.mod .nm{color:var(--echo)}.row.mod input[type=range]{accent-color:var(--echo)}
+.row .note{grid-column:1 / 3;font-size:11px;color:var(--soft);line-height:1.4}
+.io{padding:8px 12px}.io textarea{width:100%;height:70px;font:11px/1.4 monospace;background:var(--night);color:var(--text);border:1px solid var(--line);border-radius:3px;resize:vertical}
+.io div{display:flex;gap:4px;margin-top:4px;align-items:center}.io span{font-size:11px;color:var(--soft)}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="game" tabindex="0"></canvas>
+  <div class="hud" id="vitals"><span><b>玩家體力</b><b id="hpTxt"></b></span><div class="track"><div id="hpFill"></div></div></div>
+  <div class="hud" id="presetTag"></div>
+  <div class="hud" id="score"><b id="clock">0:00</b><i><span class="a">藍 <span id="nA">30</span></span>　對　<span class="f">紅 <span id="nB">30</span></span></i></div>
+  <div class="hud" id="combo"><div class="ko" id="ko">0<small>擊破</small></div><br><div class="chain" id="chain" hidden>0<small>連擊</small></div></div>
+  <div class="hud" id="moves">
+    <div id="mv1"><b>橫掃</b><small><kbd>J</kbd> 或滑鼠左鍵</small></div>
+    <div id="mv2"><b>突進</b><small><kbd>K</kbd> 或滑鼠右鍵</small></div>
+    <div id="mv3"><b>躍擊震地</b><small><kbd>L</kbd> 或空白鍵</small></div>
+  </div>
+  <div class="hud" id="help"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移動　<kbd>1</kbd>–<kbd>0</kbd> 換手感　<kbd>Shift</kbd>+<kbd>1</kbd>–<kbd>8</kbd> 換動畫<br><kbd>R</kbd> 重來　<kbd>P</kbd> 暫停　<kbd>M</kbd> 靜音　<kbd>Tab</kbd> 收合面板　<kbd>F2</kbd> 量測數字</div>
+  <div class="hud" id="banner" hidden><h1 id="banTitle"></h1><p id="banNote"></p></div>
+  <button id="panelBtn">面板</button>
+  <div id="overlay">啟動中…</div>
+  <div id="switches" style="display:none"></div>
+  <div id="unsupported"><h1>這個瀏覽器不支援 WebGPU</h1><p>Vessel 需要 WebGPU，沒有替代方案。請用新版的 Chrome 或 Edge。<span id="unsupported-reason"></span></p></div>
+</div>
+<aside id="panel">
+  <header>
+    <div id="tabs"><button id="tab-feel" class="on">打擊手感</button><button id="tab-anim">角色動畫</button></div>
+    <div class="tools">
+      <button id="bRestart">重新開戰 (R)</button>
+      <input id="search" type="search" placeholder="搜尋參數，例如：停頓、扭身、鏡頭" autocomplete="off">
+    </div>
+  </header>
+  <section class="book" id="book-feel"></section>
+  <section class="book" id="book-anim" hidden></section>
+  <details id="io">
+    <summary>匯出與匯入<small>兩本參數一起存成文字</small></summary>
+    <div class="io"><textarea id="ioText" spellcheck="false" placeholder="按「匯出」會把打擊手感與角色動畫目前的數值放在這裡並複製；貼上之前匯出的文字再按「套用」可以還原。"></textarea><div><button id="bExport">匯出目前數值</button><button id="bImport">套用</button><span id="ioMsg"></span></div></div>
+  </details>
+</aside>
+
+<script type="module" src="/src/fight/main.ts"></script>
+</body>
+</html>
