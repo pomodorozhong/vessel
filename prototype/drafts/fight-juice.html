@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:,">
 <title>vessel 戰鬥手感調整場</title>
-<!-- 畫面草稿，不是引擎程式。一場 30 對 30 的戰鬥，玩家操作一個遠強於小兵的角色，用來調打擊感。見 README.md。 -->
+<!-- 畫面草稿，不是引擎程式。一場 30 對 30 的戰鬥，玩家操作一個遠強於小兵的角色，用來調打擊感與角色的程序動畫。見 README.md。 -->
 <style>
 :root{
   color-scheme:dark;
@@ -42,30 +42,38 @@ body{background:var(--night);color:var(--text);font-family:var(--body);font-size
 kbd{display:inline-block;min-width:18px;padding:0 4px;border:1px solid var(--line);border-radius:3px;background:rgba(18,22,27,.8);color:var(--text);font:inherit;font-size:11px;text-align:center}
 #banner{left:50%;top:38%;transform:translate(-50%,-50%);text-align:center;padding:16px 40px;background:rgba(18,22,27,.85);border:1px solid var(--echo);border-radius:4px}
 #banner h1{margin:0 0 4px;font-size:30px;color:var(--echo)}#banner p{margin:0;color:var(--soft)}
-#presetTag{left:14px;top:62px;font-size:13px;color:var(--echo);font-weight:700}
+#presetTag{left:14px;top:62px;font-size:13px;line-height:1.6;color:var(--echo);font-weight:700}
 #fail{position:absolute;inset:0;background:var(--night);padding:12vh 10vw;font-size:16px;line-height:1.7}
 #panelBtn{position:absolute;right:8px;bottom:8px;pointer-events:auto;font:inherit;font-size:12px;padding:4px 10px;background:rgba(18,22,27,.8);color:var(--text);border:1px solid var(--line);border-radius:3px;cursor:pointer}
 
 #panel{flex:0 0 372px;display:flex;flex-direction:column;background:var(--slab);border-left:1px solid var(--line);min-height:0}
+#tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+#tabs button{font:inherit;font-size:14px;font-weight:700;padding:7px 4px;background:var(--slab2);color:var(--soft);border:1px solid var(--line);border-radius:3px;cursor:pointer}
+#tabs button.on{background:var(--text);color:#111;border-color:var(--text)}
+.book{flex:1 1 auto;min-height:0;overflow-y:auto}
+.bhead{padding:10px 12px 10px;border-bottom:1px solid var(--line)}
+#book-anim .presets{grid-template-columns:repeat(4,1fr)}
+#book-anim .presets button.on{background:var(--ally);border-color:var(--ally)}
+#io{border-top:1px solid var(--line);flex:0 0 auto}#io summary{cursor:pointer;padding:7px 12px;font-weight:700;background:var(--slab2)}#io summary small{font-weight:400;color:var(--soft);margin-left:6px}
 body.nopanel #panel{display:none}
 #panel header{padding:10px 12px 8px;border-bottom:1px solid var(--line)}
-#panel h2{margin:0 0 8px;font-size:14px;letter-spacing:.08em}
-#presets{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
-#presets button{font:inherit;font-size:11px;line-height:1.25;padding:5px 2px;background:var(--slab2);color:var(--text);border:1px solid var(--line);border-radius:3px;cursor:pointer;min-height:42px}
-#presets button b{display:block;font-size:13px;color:var(--soft)}
-#presets button.on{background:var(--echo);color:#111;border-color:var(--echo);font-weight:700}
-#presets button.on b{color:#111}
-#presets button.dirty::after{content:"●";color:var(--foe);font-size:8px;margin-left:2px;vertical-align:top}
-#pdesc{margin:8px 0 0;font-size:12px;line-height:1.55;color:var(--soft);min-height:56px}
-#pdesc b{color:var(--echo)}
+#panel h2{margin:0 0 8px;font-size:13px;letter-spacing:.08em;color:var(--soft)}
+.presets{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+.presets button{font:inherit;font-size:11px;line-height:1.25;padding:5px 2px;background:var(--slab2);color:var(--text);border:1px solid var(--line);border-radius:3px;cursor:pointer;min-height:42px}
+.presets button b{display:block;font-size:13px;color:var(--soft)}
+.presets button.on{background:var(--echo);color:#111;border-color:var(--echo);font-weight:700}
+.presets button.on b{color:#111}
+.presets button.dirty::after{content:"●";color:var(--foe);font-size:8px;margin-left:2px;vertical-align:top}
+.pdesc{margin:8px 0 0;font-size:12px;line-height:1.55;color:var(--soft);min-height:56px}
+.pdesc b{color:var(--echo)}
 .tools{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
 .tools button,.io button{font:inherit;font-size:12px;padding:4px 8px;background:var(--slab2);color:var(--text);border:1px solid var(--line);border-radius:3px;cursor:pointer}
-.tools button:hover,.io button:hover,#presets button:hover{border-color:var(--echo)}
-#search{width:100%;margin-top:8px;font:inherit;font-size:12px;padding:5px 8px;background:var(--night);color:var(--text);border:1px solid var(--line);border-radius:3px}
-#groups{flex:1 1 auto;overflow-y:auto;padding:4px 0 30px}
-#groups details{border-bottom:1px solid var(--line)}
-#groups summary{cursor:pointer;padding:7px 12px;font-weight:700;font-size:13px;background:var(--slab2);user-select:none}
-#groups summary small{font-weight:400;color:var(--soft);margin-left:6px}
+.tools button:hover,.io button:hover,.presets button:hover,#tabs button:hover{border-color:var(--echo)}
+#search{flex:1 1 120px;min-width:0;font:inherit;font-size:12px;padding:5px 8px;background:var(--night);color:var(--text);border:1px solid var(--line);border-radius:3px}
+.groups{padding:0 0 24px}
+.groups details{border-bottom:1px solid var(--line)}
+.groups summary{cursor:pointer;padding:7px 12px;font-weight:700;font-size:13px;background:var(--slab2);user-select:none}
+.groups summary small{font-weight:400;color:var(--soft);margin-left:6px}
 .row{display:grid;grid-template-columns:1fr 62px;gap:2px 8px;padding:5px 12px 6px;align-items:center}
 .row:hover{background:rgba(255,255,255,.03)}
 .row .nm{font-size:12px;cursor:default}
@@ -92,25 +100,25 @@ body.nopanel #panel{display:none}
     <div id="mv2"><b>突進</b><small><kbd>K</kbd> 或滑鼠右鍵</small></div>
     <div id="mv3"><b>躍擊震地</b><small><kbd>L</kbd> 或空白鍵</small></div>
   </div>
-  <div class="hud" id="help"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移動　<kbd>1</kbd>–<kbd>0</kbd> 換預設<br><kbd>R</kbd> 重來　<kbd>P</kbd> 暫停　<kbd>M</kbd> 靜音　<kbd>Tab</kbd> 收合面板</div>
+  <div class="hud" id="help"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移動　<kbd>1</kbd>–<kbd>0</kbd> 換手感　<kbd>Shift</kbd>+<kbd>1</kbd>–<kbd>8</kbd> 換動畫<br><kbd>R</kbd> 重來　<kbd>P</kbd> 暫停　<kbd>M</kbd> 靜音　<kbd>Tab</kbd> 收合面板</div>
   <div class="hud" id="banner" hidden><h1 id="banTitle"></h1><p id="banNote"></p></div>
   <button id="panelBtn">面板</button>
   <div id="fail" hidden><b>這個瀏覽器畫不出 3D 畫面。</b><br>需要支援 WebGL 的瀏覽器，並且要能連上網路載入繪圖函式庫（three.js）。</div>
 </div>
 <aside id="panel">
   <header>
-    <h2>手感預設</h2>
-    <div id="presets"></div>
-    <p id="pdesc"></p>
+    <div id="tabs"><button id="tab-feel" class="on">打擊手感</button><button id="tab-anim">角色動畫</button></div>
     <div class="tools">
-      <button id="bReset" title="丟掉這組預設上改過的數值">還原這組預設</button>
       <button id="bRestart">重新開戰 (R)</button>
-      <button id="bOpen">全部展開</button>
-      <button id="bClose">全部收合</button>
+      <input id="search" type="search" placeholder="搜尋參數，例如：停頓、扭身、鏡頭" autocomplete="off">
     </div>
-    <input id="search" type="search" placeholder="搜尋參數，例如：停頓、重力、鏡頭" autocomplete="off">
   </header>
-  <div id="groups"></div>
+  <section class="book" id="book-feel"></section>
+  <section class="book" id="book-anim" hidden></section>
+  <details id="io">
+    <summary>匯出與匯入<small>兩本參數一起存成文字</small></summary>
+    <div class="io"><textarea id="ioText" spellcheck="false" placeholder="按「匯出」會把打擊手感與角色動畫目前的數值放在這裡並複製；貼上之前匯出的文字再按「套用」可以還原。"></textarea><div><button id="bExport">匯出目前數值</button><button id="bImport">套用</button><span id="ioMsg"></span></div></div>
+  </details>
 </aside>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -331,9 +339,99 @@ const PRESETS=[
 ];
 
 const P=Object.assign({},DEF);
-const edits=PRESETS.map(()=>({}));
-let curPreset=0;
-function presetValue(i,k){return k in PRESETS[i].o?PRESETS[i].o[k]:DEF[k];}
+
+/* ───────────────────────── 角色動畫的參數表 ─────────────────────────
+   和上面的打擊手感分開的另一本參數：只管角色怎麼動，不影響模擬，也不影響打擊手感的任何數值。
+   格式和 GROUPS 一樣。所有預設值就是第 1 組動畫預設。 */
+const AGROUPS=[
+ ['風格','',[
+  ['t_exag','整體誇張倍率',0,2.5,0.05,1,'倍','乘在下面所有擺動、扭身、拉伸的幅度上'],
+  ['t_fps','姿勢更新率','s',[[60,'每一格都更新'],[30,'每秒 30 次'],[24,'每秒 24 次'],[12,'每秒 12 次（一拍二）'],[8,'每秒 8 次（一拍三）']],0,60,'','只影響關節的姿勢，角色的位置照常每格更新'],
+ ]],
+ ['出招：預備與跟隨','玩家三招與小兵出手共用',[
+  ['k_antic','預備時反向扭身',0,1.8,0.05,0.7,'弧度'],
+  ['k_crouch','預備時下蹲',0,0.5,0.01,0.15,'公尺'],
+  ['k_twist','揮擊時扭身',0,2,0.05,1,'弧度'],
+  ['k_follow','收招時過衝',0,1.2,0.05,0.35,''],
+  ['k_ease','揮擊曲線的銳利度',1,5,0.1,2,'','越大越是一開始就甩出去、後段慢下來'],
+  ['k_wfreq','武器跟手的鬆緊',4,40,1,22,'赫茲','越小武器越拖在後面'],
+  ['k_wdamp','武器晃動的阻尼',0.15,1.4,0.05,0.6,'','越小停下來時晃越久'],
+  ['k_smear','揮擊時武器拉寬',0,4,0.1,1,'','用拉寬的刀身代替動態模糊'],
+  ['k_stretch','突進時身體拉長',0,0.8,0.02,0.2,''],
+  ['k_slamTuck','躍擊時收腿',0,1.8,0.05,1,'弧度'],
+  ['k_slamFlip','躍擊時前空翻',0,2,0.5,0,'圈'],
+  ['k_land','落地時下蹲',0,0.6,0.02,0.3,'公尺'],
+ ]],
+ ['彈性與次要動作','',[
+  ['s_freq','身體彈簧的頻率',1,12,0.1,4.5,'赫茲','傾斜與壓扁回彈的快慢'],
+  ['s_damp','身體彈簧的阻尼',0.1,1.5,0.05,0.45,'','小於 1 會來回晃，越小晃越久'],
+  ['s_head','頭部延遲',0,1.5,0.05,0.5,''],
+  ['s_stretch','上升下墜時拉長',0,0.7,0.02,0.2,''],
+  ['s_landSquash','落地壓扁',0,0.7,0.02,0.3,''],
+ ]],
+ ['受擊與倒地','',[
+  ['h_flinch','受擊時上身甩開',0,1.6,0.05,0.7,'弧度'],
+  ['h_head','受擊時頭部甩動',0,1.6,0.05,0.8,'弧度'],
+  ['h_freezePose','打擊停頓時姿勢加大',0,1.5,0.05,0.4,'','停頓的那幾格把受擊姿勢再推出去一點'],
+  ['h_flail','空中四肢亂甩',0,1.6,0.05,0.8,''],
+  ['h_loose','四肢鬆散度',0,1,0.05,0.5,'','越大四肢越慢跟上，看起來越軟'],
+  ['h_splay','倒地時四肢攤開',0,1.5,0.05,0.7,''],
+  ['h_fall','倒下的快慢',2,20,0.5,9,'赫茲'],
+  ['h_getup','爬起來花多久',0.05,1.5,0.05,0.45,'秒','只是畫面；多久之後能動由打擊手感的「倒地到爬起來」決定'],
+ ]],
+ ['行走與跑步','',[
+  ['w_stride','步幅',0.3,1.8,0.05,0.75,'公尺','跨一步走多遠；腳步跟著實際移動的距離走，不會滑步'],
+  ['w_leg','腿的擺幅',0,1.4,0.05,0.7,'弧度'],
+  ['w_knee','抬膝',0,1.8,0.05,0.9,'弧度'],
+  ['w_arm','手臂擺幅',0,1.5,0.05,0.6,'弧度'],
+  ['w_bob','上下起伏',0,0.25,0.01,0.06,'公尺'],
+  ['w_sway','走路時轉肩',0,0.6,0.02,0.15,'弧度'],
+  ['w_lean','跑步前傾',0,0.8,0.02,0.18,'弧度'],
+  ['w_accLean','加減速時的傾斜',0,1.2,0.05,0.35,''],
+ ]],
+ ['待機','',[
+  ['i_guard','備戰時蹲低',0,0.3,0.01,0.08,'公尺'],
+  ['i_breath','呼吸幅度',0,0.08,0.005,0.02,''],
+  ['i_rate','呼吸速度',0.1,2,0.05,0.35,'赫茲'],
+  ['i_sway','重心搖晃',0,0.2,0.01,0.04,'弧度'],
+ ]],
+ ['體型','',[
+  ['b_player','玩家體型',1,2.2,0.05,1.45,'倍'],
+  ['b_head','頭的大小',0.6,2,0.05,1,'倍'],
+  ['b_shoulder','肩寬',0.6,1.6,0.05,1,'倍'],
+  ['b_torso','身體厚度',0.6,1.8,0.05,1,'倍'],
+  ['b_limb','四肢粗細',0.5,2,0.05,1,'倍'],
+  ['b_leg','腿長',0.6,1.5,0.05,1,'倍'],
+  ['b_blade','玩家武器寬度',0.5,3,0.1,1,'倍','長度跟著打擊手感的橫掃距離'],
+ ]],
+];
+const APRESETS=[
+ {name:'標準',ref:'平衡',desc:'每一項都在中間：有預備、有過衝、有一點彈性，當作比較的基準。',o:{}},
+ {name:'寫實沉穩',ref:'動作捕捉的感覺',desc:'幅度收斂、阻尼大，幾乎不拉伸；身體有重量，起身慢。',o:{
+  t_exag:0.7,w_bob:0.04,w_lean:0.12,k_antic:0.45,k_follow:0.2,k_smear:0.4,k_wfreq:14,k_wdamp:0.9,
+  s_freq:3.2,s_damp:0.8,s_stretch:0.05,s_landSquash:0.12,h_flail:0.5,h_getup:0.8}},
+ {name:'卡通彈性',ref:'橡皮管動畫',desc:'大預備、大過衝，身體像果凍一樣壓扁拉長、晃很久才停；頭比較大。',o:{
+  t_exag:1.5,k_antic:1.1,k_crouch:0.3,k_follow:0.7,k_smear:2,k_wdamp:0.35,
+  s_freq:3.5,s_damp:0.22,s_stretch:0.45,s_landSquash:0.5,w_bob:0.12,h_flail:1.2,b_head:1.35}},
+ {name:'動畫定格',ref:'日式有限動畫',desc:'每秒只更新 12 次姿勢，姿勢之間直接跳；揮擊靠拉寬的刀身帶過，停頓時姿勢推到底。',o:{
+  t_fps:12,t_exag:1.3,k_antic:1,k_follow:0.15,k_ease:4,k_smear:3,k_stretch:0.45,
+  s_freq:8,s_damp:0.9,h_flinch:1.1,h_freezePose:1}},
+ {name:'僵硬木偶',ref:'沒有次要動作',desc:'把預備、過衝、彈性幾乎都關掉，用來對照其他幾組到底多了什麼。',o:{
+  t_exag:0.5,w_arm:0.2,w_knee:0.3,w_bob:0.01,w_lean:0,w_accLean:0,w_sway:0,k_antic:0.1,k_follow:0,k_smear:0,k_stretch:0,
+  s_freq:10,s_damp:1.4,s_stretch:0,s_landSquash:0,s_head:0,h_flinch:0.2,h_head:0.1,h_flail:0.1,h_loose:0,h_splay:0.2,i_breath:0,i_sway:0}},
+ {name:'鬆軟布偶',ref:'布娃娃物理的感覺',desc:'四肢很鬆、慢半拍才跟上，被打飛時甩得很開，倒地攤成大字。',o:{
+  h_loose:1,h_flail:1.4,h_splay:1.3,h_head:1.4,h_flinch:1.3,h_getup:0.9,h_fall:4,
+  s_freq:2.5,s_damp:0.15,w_arm:1,w_accLean:0.8,k_wfreq:9,k_wdamp:0.3}},
+ {name:'敏捷忍者',ref:'輕快俐落',desc:'跑步壓低前傾、手臂幾乎不擺，出招一瞬間就到位，躍擊帶一圈前空翻。',o:{
+  w_lean:0.55,w_stride:1.1,w_arm:0.15,w_bob:0.03,i_guard:0.2,k_antic:0.4,k_crouch:0.25,k_ease:4,k_follow:0.25,k_wfreq:30,k_stretch:0.4,
+  k_slamFlip:1,k_slamTuck:1.5,s_freq:8,s_damp:0.6,h_getup:0.2,b_limb:0.8}},
+ {name:'重甲巨漢',ref:'笨重有份量',desc:'步幅小、每一步都往下沉，肩膀跟著轉；預備很大、落地蹲很深，四肢粗、肩寬。',o:{
+  w_stride:0.55,w_bob:0.11,w_leg:0.5,w_arm:0.35,w_lean:0.08,w_sway:0.35,k_antic:1,k_crouch:0.25,k_follow:0.5,k_wfreq:10,k_wdamp:0.5,k_land:0.5,
+  s_freq:2.6,s_damp:0.5,s_landSquash:0.15,h_flail:0.4,h_getup:1.2,h_fall:5,b_limb:1.5,b_torso:1.5,b_shoulder:1.35,b_head:0.85}},
+];
+const ADEF={},AMETA={};
+for(const g of AGROUPS)for(const d of g[2]){ADEF[d[0]]=d[5];AMETA[d[0]]=d;}
+const A=Object.assign({},ADEF);
 
 /* ───────────────────────── 模擬 ───────────────────────── */
 const DT=1/60, ARENA=46, TAU=Math.PI*2;
@@ -648,8 +746,9 @@ function initGL(){
   const postG=new THREE.BoxGeometry(.5,3,.5),postM=new THREE.MeshLambertMaterial({color:0x6b5a45});
   for(let i=0;i<40;i++){const a=i/40*TAU,m=new THREE.Mesh(postG,postM);m.position.set(Math.cos(a)*(ARENA+1.5),1.5,Math.sin(a)*(ARENA+1.5));m.castShadow=true;scene.add(m);}
   unitGroup=new THREE.Group();scene.add(unitGroup);fxGroup=new THREE.Group();scene.add(fxGroup);
-  GEO.body=new THREE.CylinderGeometry(.28,.38,1.05,10);GEO.head=new THREE.SphereGeometry(.24,10,8);GEO.wpn=new THREE.BoxGeometry(.07,.07,1.1);
-  GEO.blade=new THREE.BoxGeometry(.14,.34,1);GEO.halo=new THREE.TorusGeometry(.34,.05,6,20);
+  GEO.limb=new THREE.BoxGeometry(1,1,1);GEO.limb.translate(0,-.5,0);GEO.torso=new THREE.BoxGeometry(1,1,1);GEO.torso.translate(0,.5,0);
+  GEO.head=new THREE.SphereGeometry(.5,14,10);GEO.wpn=new THREE.BoxGeometry(.06,.06,1.05);
+  GEO.blade=new THREE.BoxGeometry(.14,.34,1);GEO.halo=new THREE.TorusGeometry(.24,.035,6,20);
   initParticles();
   /* 後製：衝擊畫格、色散、放射模糊、暗角 */
   postScene=new THREE.Scene();postCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
@@ -680,67 +779,256 @@ function resize(){
   uiCanvas.width=Math.round(W*DPR);uiCanvas.height=Math.round(H*DPR);
   camera.aspect=W/H;camera.updateProjectionMatrix();
 }
+/* ───────────────────────── 角色骨架與程序動畫 ─────────────────────────
+   只管畫面：讀模擬的狀態（位置、狀態、出招進度）擺出姿勢，不回寫任何模擬用的數值。
+   數值全部來自動畫那一本參數（A）；只有受擊壓扁與停頓抖動沿用打擊手感（P）的滑桿。
+   骨架：root（位置、朝向、翻倒）→ tum（空翻）→ body（腳底為軸：傾斜、壓扁）→ hips → torso → head、兩臂；hips → 兩腿。 */
+const LEG=.78,TOR=.5,UA=.3,FA=.3,CEN=.8,DOWN=new THREE.Vector3(0,-1,0);
+function spring(s,target,freq,damp,dt){
+  if(dt<=0)return s.x;
+  const w=freq*TAU,n=Math.max(1,Math.ceil(dt*w/.7)),h=dt/n;
+  for(let i=0;i<n;i++){s.v+=(-2*damp*w*s.v-w*w*(s.x-target))*h;s.x+=s.v*h;}
+  return s.x;
+}
+function lerp(a,b,t){return a+(b-a)*t;}
+function clamp(v,a,b){return v<a?a:v>b?b:v;}
+function sstep(a,b,v){const t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t);}
+function mkPart(geo,mat){const m=new THREE.Mesh(geo,mat);m.castShadow=true;return m;}
+function mkLimb(parent,mat){
+  const j=new THREE.Group(),m1=mkPart(GEO.limb,mat),k=new THREE.Group(),m2=mkPart(GEO.limb,mat);
+  j.add(m1);j.add(k);k.add(m2);parent.add(j);return {j,m1,k,m2};
+}
 function buildMeshes(){
   while(unitGroup.children.length){const m=unitGroup.children[0];unitGroup.remove(m);m.traverse(o=>{if(o.material&&o.userData.own)o.material.dispose();});}
   for(const u of S.units){
-    const g=new THREE.Group(),col=u.isPlayer?0xf0c468:u.team===0?0x4f8fd8:0xd4503f;
-    const mat=new THREE.MeshLambertMaterial({color:col});u.mat=mat;
-    const body=new THREE.Mesh(GEO.body,mat);body.position.y=-.2;body.castShadow=true;body.userData.own=true;g.add(body);
-    const head=new THREE.Mesh(GEO.head,mat);head.position.y=.56;head.castShadow=true;g.add(head);
+    const col=new THREE.Color(u.isPlayer?0xf0c468:u.team===0?0x4f8fd8:0xd4503f);
+    const mat=new THREE.MeshLambertMaterial({color:col}),mat2=new THREE.MeshLambertMaterial({color:col.clone().multiplyScalar(.7)});
+    const root=new THREE.Group(),tum=new THREE.Group(),body=new THREE.Group(),hips=new THREE.Group(),torso=new THREE.Group(),head=new THREE.Group();
+    root.add(tum);tum.add(body);body.position.y=-CEN;body.add(hips);hips.add(torso);torso.add(head);
+    const tm=mkPart(GEO.torso,mat);tm.userData.own=true;torso.add(tm);
+    const hm=mkPart(GEO.head,mat);head.add(hm);
+    const pelvis=mkPart(GEO.torso,mat2);pelvis.userData.own=true;pelvis.rotation.x=Math.PI;hips.add(pelvis);
+    const rig={root,tum,body,hips,torso,head,tm,hm,pelvis,arms:[mkLimb(torso,mat2),mkLimb(torso,mat2)],legs:[mkLimb(hips,mat2),mkLimb(hips,mat2)]};
     if(u.isPlayer){
-      u.sc=1.45;
-      const halo=new THREE.Mesh(GEO.halo,new THREE.MeshBasicMaterial({color:0xfff3c0}));halo.rotation.x=Math.PI/2;halo.position.y=.98;g.add(halo);
-      const piv=new THREE.Group();piv.position.y=.1;g.add(piv);u.piv=piv;
-      const blade=new THREE.Mesh(GEO.blade,new THREE.MeshLambertMaterial({color:0xeef3f7,emissive:0x555555}));blade.castShadow=true;piv.add(blade);u.blade=blade;
+      const halo=new THREE.Mesh(GEO.halo,new THREE.MeshBasicMaterial({color:0xfff3c0}));halo.rotation.x=Math.PI/2;head.add(halo);rig.halo=halo;
+      const piv=new THREE.Group();body.add(piv);rig.piv=piv;
+      const blade=mkPart(GEO.blade,new THREE.MeshLambertMaterial({color:0xeef3f7,emissive:0x555555}));piv.add(blade);rig.blade=blade;
     }else{
-      u.sc=1;const w=new THREE.Mesh(GEO.wpn,new THREE.MeshLambertMaterial({color:0xcfd4d8}));w.position.set(.36,.05,.45);g.add(w);u.wpn=w;
+      const w=new THREE.Mesh(GEO.wpn,new THREE.MeshLambertMaterial({color:0xcfd4d8}));w.position.set(0,-FA,.42);w.rotation.x=.25;rig.arms[1].k.add(w);
     }
-    u.mesh=g;unitGroup.add(g);
+    u.rig=rig;u.mat=mat;u.mat2=mat2;u.mesh=root;
+    u.an={px:u.x,pz:u.z,phase:Math.random()*TAU,move:0,vf:0,vs:0,leanF:{x:0,v:0},leanS:{x:0,v:0},fl:{x:0,v:0},fdf:-1,fds:0,
+      sq:{x:0,v:0},tilt:0,tiltV:{x:0,v:0},strike:0,getT:0,pWind:-1,pSt:u.st,pFlash:0,pvy:0,pPh:-1,wy:{x:.5,v:0},wx:{x:-1.05,v:0},
+      j:new Float32Array(14),init:false,acc:0};
+    unitGroup.add(root);
+  }
+}
+/* 手臂的兩節反向運動學：讓手握到武器上 */
+const _t=new THREE.Vector3(),_e=new THREE.Vector3(),_pole=new THREE.Vector3(),_f=new THREE.Vector3(),_qa=new THREE.Quaternion();
+function ikArm(arm,target,side){
+  const sp=arm.j.position;_t.copy(target).sub(sp);
+  let d=_t.length();if(d<1e-4)return;_t.multiplyScalar(1/d);d=clamp(d,.05,UA+FA-.002);
+  const cosA=clamp((UA*UA+d*d-FA*FA)/(2*UA*d),-1,1),sinA=Math.sqrt(1-cosA*cosA);
+  _pole.set(side*.7,-1,-.5);_pole.addScaledVector(_t,-_pole.dot(_t));
+  if(_pole.lengthSq()<1e-6)_pole.set(side,0,0);_pole.normalize();
+  _e.copy(_t).multiplyScalar(cosA).addScaledVector(_pole,sinA).normalize();
+  arm.j.quaternion.setFromUnitVectors(DOWN,_e);
+  _f.copy(_t).multiplyScalar(d).addScaledVector(_e,-UA).normalize();
+  _qa.copy(arm.j.quaternion).invert();_f.applyQuaternion(_qa);
+  arm.k.quaternion.setFromUnitVectors(DOWN,_f);
+}
+/* 關節目標值的順序：0,1 大腿前擺（左右）；2,3 膝蓋彎；4,5 上臂前擺；6,7 上臂外張；8,9 手肘彎；10 上身扭轉；11 下蹲；12 頭前後；13 空翻 */
+const _tg=new Float32Array(14),_gp=new THREE.Vector3();
+let poseAcc=0;
+function animate(u,dt,tick,frozen){
+  const an=u.an,r=u.rig,X=A.t_exag,isP=u.isPlayer,sc=isP?A.b_player:1;
+  const sf=Math.sin(u.face),cf=Math.cos(u.face);
+  const air=u.st==='air',lying=u.st==='down'||u.st==='dead';
+  /* 這一格實際走了多遠、往哪裡走 */
+  let ddx=u.x-an.px,ddz=u.z-an.pz;an.px=u.x;an.pz=u.z;
+  if(ddx*ddx+ddz*ddz>9){ddx=0;ddz=0;}
+  const dist=Math.hypot(ddx,ddz);
+  if(dt>0){
+    const k=Math.min(1,dt*14),vf=(ddx*sf+ddz*cf)/dt,vs=(ddx*cf-ddz*sf)/dt;
+    const ref=isP?P.pSpeed:P.soldierSpeed,acc=clamp((vf-an.vf)/dt/60,-.6,.6);
+    an.vf+=(vf-an.vf)*k;an.vs+=(vs-an.vs)*k;
+    if(u.moving)an.phase+=dist/(A.w_stride*sc)*Math.PI;
+    an.move+=((u.moving?1:0)-an.move)*Math.min(1,dt*10);
+    /* 受擊：閃白的那一刻記下被推的方向，之後用彈簧晃回來 */
+    if(u.flash>0&&an.pFlash<=0){
+      an.fl.x=1;an.fl.v=0;
+      const sp=Math.hypot(u.vx,u.vz);
+      if(sp>.3){an.fdf=(u.vx*sf+u.vz*cf)/sp;an.fds=(u.vx*cf-u.vz*sf)/sp;}else{an.fdf=-1;an.fds=0;}
+    }
+    spring(an.fl,0,A.s_freq,A.s_damp,dt);
+    const grounded=!air&&!lying;
+    const lf=grounded?A.w_lean*X*clamp(an.vf/ref,-1.2,1.2)+A.w_accLean*X*acc:0;
+    const ls=grounded?A.w_accLean*X*clamp(an.vs/ref,-1,1)*.5+A.i_sway*X*Math.sin(clockT*.9+u.id*1.7)*(1-an.move):0;
+    spring(an.leanF,lf,A.s_freq,A.s_damp,dt);spring(an.leanS,ls,A.s_freq,A.s_damp,dt);
+    /* 拉長與壓扁 */
+    const landed=(an.pSt==='air'&&!air)||(air&&an.pvy<0&&u.vy>0);
+    if(landed)an.sq.v-=A.s_landSquash*X*10;
+    spring(an.sq,air?A.s_stretch*X*clamp(Math.abs(u.vy)/18,0,1):0,A.s_freq*1.6,A.s_damp,dt);
+    /* 翻倒的角度：空中直接用模擬的翻滾；落地後用彈簧轉到躺平或站直 */
+    if(air){an.tilt=u.rot;an.tiltV.x=u.rot;an.tiltV.v=u.rotV;}
+    else{
+      const down=lying||(isP&&u.st==='down');
+      const tgt=down?Math.PI/2+TAU*Math.round((an.tiltV.x-Math.PI/2)/TAU):TAU*Math.round(an.tiltV.x/TAU);
+      an.tilt=spring(an.tiltV,tgt,down?A.h_fall:.9/Math.max(.05,A.h_getup),down?.7:1,dt);
+    }
+    if(an.pSt==='down'&&u.st==='ok')an.getT=A.h_getup;
+    if(an.getT>0)an.getT-=dt;
+    if(!isP&&an.pWind>=0&&u.wind<0&&u.st==='ok')an.strike=.24;
+    if(an.strike>0)an.strike-=dt;
+    an.pWind=u.wind;an.pSt=u.st;an.pvy=u.vy;
+  }
+  an.pFlash=u.flash;
+
+  /* ── 擺姿勢：先算每個關節想去的角度 ── */
+  const T=_tg;T.fill(0);
+  const ph=an.phase,mv=an.move,s1=Math.sin(ph),c1=Math.cos(ph);
+  let crouch=0,twist=0,headX=0,flip=0,leanF=0,stretchZ=1,wy=.5,wx=-1.05,wz=0,useIK=false;
+  const br=A.i_breath*Math.sin(clockT*TAU*A.i_rate+u.id*2.1);
+  if(air){
+    const fa=A.h_flail*X,t=clockT*8+u.id*3.3;
+    T[0]=.7*fa*Math.sin(t);T[1]=-.7*fa*Math.sin(t+.9);T[2]=.8*fa;T[3]=.8*fa;
+    T[4]=2.3*fa+.5*fa*Math.sin(t*1.3);T[5]=2.3*fa+.5*fa*Math.sin(t*1.3+2);T[6]=.9*fa;T[7]=.9*fa;T[8]=.5;T[9]=.5;
+    headX=-.4*fa;
+  }else if(lying||(isP&&u.st==='down')){
+    const sp=A.h_splay*X;
+    T[0]=.25*sp;T[1]=-.15*sp;T[2]=.4*sp;T[3]=.2*sp;T[4]=1.4*sp;T[5]=.6*sp;T[6]=1.1*sp;T[7]=1.2*sp;T[8]=.6;T[9]=.3;headX=-.3*sp;
+  }else{
+    /* 走路：腿交替擺、擺回來時抬膝，手臂反向擺 */
+    T[0]=A.w_leg*X*s1*mv+(1-mv)*.14;T[1]=-A.w_leg*X*s1*mv-(1-mv)*.14;
+    T[2]=A.w_knee*X*Math.max(0,c1)*mv+(1-mv)*A.i_guard*2.2;T[3]=A.w_knee*X*Math.max(0,-c1)*mv+(1-mv)*A.i_guard*2.2;
+    T[4]=-A.w_arm*X*s1*mv+br*2;T[8]=.3+.4*mv;
+    T[5]=isP?A.w_arm*X*s1*mv:.55+A.w_arm*.3*X*s1*mv;T[9]=isP?.3+.4*mv:1.2;
+    T[6]=.08;T[7]=.08;
+    crouch=(1-mv)*A.i_guard+A.w_bob*X*mv*Math.abs(s1);
+    twist=A.w_sway*X*s1*mv;
+    if(an.getT>0){const g=Math.sin(Math.PI*clamp(an.getT/Math.max(.05,A.h_getup),0,1));crouch+=.3*g;T[2]+=1.1*g;T[3]+=1.1*g;T[4]+=.8*g;T[5]+=.8*g;}
+    if(!isP){
+      if(u.wind>=0){
+        /* 小兵出手：舉刀、反向扭身、微蹲 */
+        const e=sstep(0,1,1-u.wind/.32);
+        T[5]=lerp(T[5],2.85,e);T[9]=lerp(1.2,.6,e);twist-=A.k_antic*X*.6*e;crouch+=A.k_crouch*X*.6*e;
+      }else if(an.strike>0){
+        const q=1-an.strike/.24,e=1-Math.pow(1-q,A.k_ease);
+        T[5]=lerp(2.85,.1,e);T[9]=.25;twist+=A.k_twist*X*.5*Math.sin(Math.PI*Math.min(1,q*1.2));leanF+=.3*X*Math.sin(Math.PI*q);
+        T[0]+=.35*(1-q);T[1]-=.35*(1-q);
+      }
+    }
+  }
+  if(isP&&u.st==='ok'){
+    useIK=true;
+    const a=u.act;
+    if(mv>.05&&!a){wy=.9;wx=-.75;}
+    if(a){
+      const mvn=MV[a.type],wind=Math.max(.001,P[mvn+'_wind']/1000),rec=Math.max(.001,P[mvn+'_rec']/1000);
+      const w=a.ph===0?clamp(a.t/wind,0,1):1,rr=a.ph===2?clamp(a.t/rec,0,1):0,ew=sstep(0,1,w);
+      if(a.type===1){
+        /* 橫掃：預備時往反方向扭、揮的時候整個上身帶過去、收招時多轉一點再彈回來 */
+        const arc=P.a1_arc*Math.PI/180,sd=a.side;wx=0;
+        if(a.ph===0){wy=(-arc/2-.3*A.k_antic*X*ew)*sd;twist=-sd*A.k_antic*X*ew;crouch+=A.k_crouch*X*ew;T[0]=.4*ew;T[1]=-.4*ew;}
+        else if(a.ph===1){
+          const e=1-Math.pow(1-clamp(a.prog||0,0,1),A.k_ease);
+          wy=(-arc/2+arc*e)*sd;twist=sd*X*lerp(-A.k_antic,A.k_twist,e);crouch+=A.k_crouch*X*(1-e)*.6;
+          T[0]=.55;T[1]=-.45;T[2]=.5;leanF+=.2*X;
+        }else{
+          const os=A.k_follow*X*Math.sin(Math.PI*Math.min(1,rr*1.6))*(1-rr);
+          wy=(arc/2+os*.8)*sd;twist=sd*X*(A.k_twist*Math.pow(1-rr,1.5)+os);T[0]=.55*(1-rr);T[1]=-.45*(1-rr);
+        }
+      }else if(a.type===2){
+        /* 突進：往後蓄力、衝的時候身體壓平拉長、停下來時往後仰 */
+        wy=0;wx=0;
+        if(a.ph===0){crouch+=A.k_crouch*2*X*ew;leanF-=.3*A.k_antic*X*ew;wz=-.35*ew;T[0]=-.4*ew;T[1]=.5*ew;T[2]=.6*ew;T[3]=.6*ew;}
+        else if(a.ph===1){leanF+=Math.min(1.15,.9*X);stretchZ=1+A.k_stretch*X;wz=.45;T[0]=1.05;T[1]=-1.05;T[2]=.4;T[3]=.5;headX=-.5;}
+        else{const os=Math.sin(Math.PI*Math.min(1,rr*1.4))*(1-rr);leanF-=.6*A.k_follow*X*os;crouch+=.2*X*(1-rr);wz=.45*(1-rr);T[0]=.7*(1-rr);T[1]=-.5*(1-rr);T[3]=.7*(1-rr);}
+      }else{
+        /* 躍擊震地：深蹲蓄力、空中收腿把武器舉過頭、落地前砸下來、落地深蹲 */
+        wy=0;
+        if(a.ph===0){crouch+=A.k_crouch*2.5*X*ew;wx=lerp(-1.05,-1.7,ew);T[2]=1.2*ew;T[3]=1.2*ew;T[0]=.5*ew;T[1]=.5*ew;leanF+=.25*ew;}
+        else if(a.ph===1){
+          const s=clamp(a.t/Math.max(.001,P.a3_air/1000),0,1),tk=A.k_slamTuck*X*Math.sin(Math.PI*s);
+          T[0]=tk;T[1]=tk*.8;T[2]=1.5*tk;T[3]=1.4*tk;wx=lerp(-2.3,1.35,sstep(.62,1,s));
+          flip=TAU*A.k_slamFlip*sstep(.05,.9,s);leanF+=.35*sstep(.6,1,s);
+        }else{
+          const k=Math.pow(1-rr,2);crouch+=A.k_land*X*k;T[2]=1.6*k*Math.min(1,A.k_land*X*3);T[3]=1.6*k*Math.min(1,A.k_land*X*3);T[0]=.7*k;T[1]=.7*k;
+          wx=lerp(1.4,-1.05,sstep(.45,1,rr));leanF+=.45*k;
+        }
+      }
+      if(a.type===3&&an.pPh===1&&a.ph===2)an.sq.v-=(A.s_landSquash+A.k_land)*X*8;
+      an.pPh=a.ph;
+    }else an.pPh=-1;
+  }
+  /* 受擊的甩動：停頓的那幾格再推出去一點 */
+  const fl=an.fl.x*(frozen&&u.wig?1+A.h_freezePose:1);
+  const fF=A.h_flinch*X*fl*an.fdf,fS=A.h_flinch*X*fl*an.fds;
+  headX+=A.h_head*X*fl*an.fdf-an.leanF.v*.03*A.s_head;
+  T[10]=twist;T[11]=crouch;T[12]=headX;T[13]=flip;
+
+  /* 四肢慢半拍跟上（越鬆越慢），玩家出招時不延遲 */
+  const rate=isP&&u.act?60:air||lying?lerp(30,5,A.h_loose):lerp(34,14,A.h_loose);
+  const k=!an.init?1:dt>0?1-Math.exp(-rate*dt):0;an.init=true;
+  for(let i=0;i<14;i++)an.j[i]+=(T[i]-an.j[i])*(i===13?1:k);
+  if(dt>0&&isP){spring(an.wy,wy,A.k_wfreq,A.k_wdamp,dt);spring(an.wx,wx,A.k_wfreq,A.k_wdamp,dt);}
+
+  /* ── 位置、朝向、翻倒：每一格都更新 ── */
+  let x=u.x,y=u.y+sc*(.3+.5*Math.abs(Math.cos(an.tilt))),z=u.z;
+  if(u.st==='dead')y-=.7*Math.max(0,1-u.deadT/Math.min(.6,P.corpseTime));
+  if(frozen&&u.wig&&!isP){x+=(Math.random()-.5)*2*P.hsWiggle;z+=(Math.random()-.5)*2*P.hsWiggle;}
+  else if(!frozen)u.wig=false;
+  r.root.position.set(x,y,z);r.root.scale.setScalar(sc);
+  _q1.setFromAxisAngle(_Y,u.face);
+  if(Math.abs(an.tilt)>1e-4){
+    if(isP||(!air&&!lying&&u.st!=='dead'&&Math.abs(u.ax)+Math.abs(u.az)<1e-6))_v.set(cf,0,-sf);else _v.set(u.ax,0,u.az);
+    if(_v.lengthSq()<1e-6)_v.set(cf,0,-sf);
+    _q2.setFromAxisAngle(_v.normalize(),an.tilt);_q1.premultiply(_q2);
+  }
+  r.root.quaternion.copy(_q1);
+  const f=u.flash>0?.85:0;u.mat.emissive.setRGB(f,f,f);u.mat2.emissive.setRGB(f,f,f);
+  if(!tick)return;
+
+  /* ── 套到關節上：照姿勢更新率走 ── */
+  const J=an.j,L=LEG*A.b_leg,th=L/2,lt=.15*A.b_limb,at=.11*A.b_limb,hd=.42*A.b_head,shw=.2*A.b_shoulder+at*.5;
+  r.tm.scale.set(.4*A.b_shoulder,TOR*(1+br),.24*A.b_torso);r.pelvis.scale.set(.3*A.b_shoulder,.12,.22*A.b_torso);
+  r.head.position.set(0,TOR*(1+br)+.03,0);r.hm.scale.setScalar(hd);r.hm.position.y=hd*.5;r.head.rotation.x=J[12];
+  if(r.halo)r.halo.position.y=hd+.16;
+  for(let i=0;i<2;i++){
+    const sd=i===0?1:-1,ar=r.arms[i],lg=r.legs[i];
+    ar.j.position.set(sd*shw,TOR-.05,0);ar.m1.scale.set(at,UA,at);ar.k.position.y=-UA;ar.m2.scale.set(at*.9,FA,at*.9);
+    lg.j.position.set(sd*.1*Math.max(.8,A.b_shoulder),0,0);lg.m1.scale.set(lt,th,lt);lg.k.position.y=-th;lg.m2.scale.set(lt*.88,th,lt*.88);
+    lg.j.rotation.set(-J[i],0,lying||air?sd*.25*A.h_splay:0);lg.k.rotation.set(J[2+i],0,0);
+    if(!useIK){ar.j.rotation.set(-J[4+i],0,sd*J[6+i]);ar.k.rotation.set(-J[8+i],0,0);}
+  }
+  const cr=clamp(J[11],0,L*.55);
+  r.hips.position.y=L-cr;r.torso.rotation.set(0,J[10],0);r.tum.rotation.x=J[13];
+  const hs=1+u.squash*P.hitSquash,sy=clamp(1+an.sq.x,.45,1.9),sxz=1/Math.sqrt(sy);
+  r.body.scale.set(sxz*hs,sy/hs,sxz*hs*stretchZ);
+  r.body.rotation.set(clamp(an.leanF.x+leanF+fF,-1.3,1.3),0,clamp(-(an.leanS.x+fS),-1,1));
+  if(isP){
+    /* 武器繞著身體轉的角度由模擬決定（用彈簧跟上，所以會拖尾與過衝），兩隻手再用反向運動學握上去 */
+    const pvx=an.wx.x,len=Math.max(1,(P.a1_range-.3)/sc),bw=.14*A.b_blade*(1+A.k_smear*Math.min(3,Math.abs(an.wy.v)/14));
+    r.piv.position.set(0,L-cr+.3,wz);r.piv.rotation.set(0,an.wy.x,0);
+    r.blade.rotation.x=pvx;r.blade.scale.set(bw,.34,len);r.blade.position.set(0,-Math.sin(pvx)*len*.5,.35+Math.cos(pvx)*len*.5);
+    if(useIK){
+      r.root.updateMatrixWorld(true);
+      for(let i=0;i<2;i++){
+        const s=i===1?.0:.42;_gp.set(0,-Math.sin(pvx)*s,.3+Math.cos(pvx)*s);
+        r.piv.localToWorld(_gp);r.torso.worldToLocal(_gp);ikArm(r.arms[i],_gp,i===0?1:-1);
+      }
+    }
   }
 }
 const _q1=new THREE.Quaternion(),_q2=new THREE.Quaternion(),_v=new THREE.Vector3(),_Y=new THREE.Vector3(0,1,0);
-function syncMeshes(){
-  const frozen=freeze>0;
+function syncMeshes(simdt,rdt){
+  const frozen=freeze>0,fps=A.t_fps;
+  let tick=true;
+  if(fps<60){poseAcc+=rdt;tick=poseAcc>=1/fps;if(tick)poseAcc%=1/fps;}
   for(const u of S.units){
     const m=u.mesh;if(!m)continue;
-    if(u.gone){m.visible=false;continue;}
-    m.visible=true;
-    let x=u.x,y=u.y,z=u.z,lean=0;
-    if(u.isPlayer){
-      const a=u.act;let py=.5,px=-1.05,sq=1;
-      if(u.st==='down'){lean=Math.PI/2;}
-      else if(a){
-        if(a.type===1){const arc=P.a1_arc*Math.PI/180;px=0;py=a.ph===0?-arc/2*a.side:a.ph===1?(-arc/2+arc*(a.prog||0))*a.side:arc/2*a.side;}
-        else if(a.type===2){py=0;px=0;lean=a.ph===1?.5:a.ph===0?-.25:.1;}
-        else{py=0;px=a.ph===1?-1.2+2.6*Math.min(1,a.t/(P.a3_air/1000)):a.ph===0?-1.2:1.4;sq=a.ph===0?.8:1;lean=a.ph===1?.3:0;}
-      }
-      u.piv.rotation.set(0,py,0);u.blade.rotation.x=px;
-      const len=Math.max(1,(P.a1_range-.3)/u.sc);u.blade.scale.z=len;u.blade.position.set(0,-Math.sin(px)*len*.5,.35+Math.cos(px)*len*.5);
-      m.scale.set(u.sc,u.sc*sq,u.sc);
-      _q1.setFromAxisAngle(_Y,u.face);
-      if(lean){_v.set(Math.cos(u.face),0,-Math.sin(u.face));_q2.setFromAxisAngle(_v,lean);_q1.premultiply(_q2);}
-      m.quaternion.copy(_q1);
-      y+=u.st==='down'?.4*u.sc:.8*u.sc;
-      if(u.moving)y+=Math.abs(Math.sin(clockT*14))*.09;
-    }else{
-      const s=1+u.squash*P.hitSquash;m.scale.set(s,1/s,s);
-      _q1.setFromAxisAngle(_Y,u.face);
-      const tumble=u.st==='air'||u.st==='down'||u.st==='dead'?u.rot:u.st==='stag'?-.35:u.wind>=0?.3:0;
-      if(tumble){
-        if(u.st==='stag'||u.st==='ok')_v.set(Math.cos(u.face),0,-Math.sin(u.face));else _v.set(u.ax,0,u.az);
-        _q2.setFromAxisAngle(_v.normalize(),tumble);_q1.premultiply(_q2);
-      }
-      m.quaternion.copy(_q1);
-      const lying=u.st==='air'||u.st==='down'||u.st==='dead';
-      y+=lying?.36+.44*Math.abs(Math.cos(u.rot)):.8;
-      if(u.st==='dead')y-=.7*Math.max(0,1-u.deadT/Math.min(.6,P.corpseTime));
-      if(u.moving&&u.st==='ok')y+=Math.abs(Math.sin(clockT*11+u.id))*.07;
-      if(u.wpn)u.wpn.rotation.x=u.wind>=0?-1.1:0;
-      if(frozen&&u.wig){x+=(Math.random()-.5)*2*P.hsWiggle;z+=(Math.random()-.5)*2*P.hsWiggle;}
-      else if(!frozen)u.wig=false;
-    }
-    m.position.set(x,y,z);
-    const f=u.flash>0?.85:0;u.mat.emissive.setRGB(f,f,f);
+    if(u.gone){m.visible=false;u.an.init=false;continue;}
+    m.visible=true;animate(u,simdt,tick||!u.an.init,frozen);
   }
 }
 
@@ -903,93 +1191,115 @@ const sfx={
   clash(x,z){if(P.armyVol<=0||!limit('clash',45))return;const v=P.armyVol*near(x,z);nz(.035,v*.5,'bandpass',3200+Math.random()*2200,2500,7);tone(1300+Math.random()*900,900,.04,v*.12,'square');},
 };
 
-/* ───────────────────────── 面板 ───────────────────────── */
-const rows={};
-function fmt(k,v){const st=META[k][4];const dec=(String(st).split('.')[1]||'').length;return Number(v).toFixed(dec);}
-function setParam(k,v,fromUI){
-  const d=META[k];if(typeof d[2]==='number')v=Math.min(d[3],Math.max(d[2],v));
-  P[k]=v;
-  if(v===presetValue(curPreset,k))delete edits[curPreset][k];else edits[curPreset][k]=v;
-  refreshRow(k);markDirty();
-  if(k==='perSide'&&fromUI)restart();
-  if(k==='eHP')for(const u of S.units)if(u.team===1&&!u.isPlayer){const f=u.hp/u.maxHp;u.maxHp=v;u.hp=f*v;}
-  if(k==='pHP'&&S.player){const f=S.player.hp/S.player.maxHp;S.player.maxHp=v;S.player.hp=f*v;hudDirty=true;}
-  if(k==='endless'&&v&&S.over){S.over=false;banner(null);}
-  if(k==='vol'&&master)master.gain.value=muted?0:v;
-}
-function refreshRow(k){
-  const r=rows[k];if(!r)return;const v=P[k];
-  if(r.type==='t')r.inp.checked=!!v;else if(r.type==='s')r.inp.value=v;else{r.inp.value=v;if(document.activeElement!==r.num)r.num.value=fmt(k,v);}
-  r.el.classList.toggle('mod',v!==presetValue(curPreset,k));
-}
-function markDirty(){[...$('presets').children].forEach((b,i)=>b.classList.toggle('dirty',Object.keys(edits[i]).length>0));}
-function buildPanel(){
-  const pr=$('presets');
-  PRESETS.forEach((p,i)=>{const b=document.createElement('button');b.innerHTML='<b>'+((i+1)%10)+'</b>'+p.name;b.title=p.ref;b.onclick=()=>{applyPreset(i);b.blur();};pr.appendChild(b);});
-  const gs=$('groups');
-  GROUPS.forEach((g,gi)=>{
-    const det=document.createElement('details');det.open=gi<4;
+/* ───────────────────────── 面板 ─────────────────────────
+   兩本參數各自獨立：打擊手感（P）與角色動畫（A）。各有自己的預設、自己改過的紀錄、自己的分頁。 */
+function makeBook(o){
+  const b=Object.assign({cur:0,rows:{},edits:o.presets.map(()=>({}))},o),root=$('book-'+o.id);
+  b.pv=(i,k)=>k in b.presets[i].o?b.presets[i].o[k]:b.def[k];
+  const fmt=(k,v)=>Number(v).toFixed((String(b.meta[k][4]).split('.')[1]||'').length);
+  const refresh=k=>{
+    const r=b.rows[k],v=b.vals[k];
+    if(r.type==='t')r.inp.checked=!!v;else if(r.type==='s')r.inp.value=v;else{r.inp.value=v;if(document.activeElement!==r.num)r.num.value=fmt(k,v);}
+    r.el.classList.toggle('mod',v!==b.pv(b.cur,k));
+  };
+  const mark=()=>[...pr.children].forEach((x,i)=>x.classList.toggle('dirty',Object.keys(b.edits[i]).length>0));
+  b.set=(k,v,ui)=>{
+    const d=b.meta[k];if(typeof d[2]==='number')v=Math.min(d[3],Math.max(d[2],v));
+    b.vals[k]=v;if(v===b.pv(b.cur,k))delete b.edits[b.cur][k];else b.edits[b.cur][k]=v;
+    refresh(k);mark();if(b.onSet)b.onSet(k,v,ui);
+  };
+  b.apply=i=>{
+    const old=Object.assign({},b.vals);b.cur=i;
+    for(const k in b.def)b.vals[k]=k in b.edits[i]?b.edits[i][k]:b.pv(i,k);
+    for(const k in b.rows)refresh(k);
+    [...pr.children].forEach((x,j)=>x.classList.toggle('on',j===i));mark();
+    const p=b.presets[i];desc.innerHTML='<b>'+b.keyLabel(i)+'　'+p.name+'</b>（'+b.refWord+'：'+p.ref+'）<br>'+p.desc+(b.note?'<br>'+b.note:'');
+    if(b.onPreset)b.onPreset(i,old);tagUpdate();
+  };
+  root.innerHTML='<div class="bhead"><h2>'+o.title+'</h2><div class="presets"></div><p class="pdesc"></p><div class="tools"><button data-a="reset" title="丟掉這組預設上改過的數值">還原這組預設</button><button data-a="open">全部展開</button><button data-a="close">全部收合</button></div></div><div class="groups"></div>';
+  const pr=root.querySelector('.presets'),desc=root.querySelector('.pdesc'),gs=root.querySelector('.groups');
+  b.presets.forEach((p,i)=>{const x=document.createElement('button');x.innerHTML='<b>'+b.keyLabel(i)+'</b>'+p.name;x.title=p.ref;x.onclick=()=>b.apply(i);pr.appendChild(x);});
+  b.groups.forEach((g,gi)=>{
+    const det=document.createElement('details');det.open=gi<o.openCount;
     det.innerHTML='<summary>'+g[0]+(g[1]?'<small>'+g[1]+'</small>':'')+'</summary>';
     for(const d of g[2]){
       const k=d[0],el=document.createElement('div');el.className='row';el.dataset.s=(d[1]+' '+k+' '+g[0]).toLowerCase();
       const unit=d[6]?'<small>'+d[6]+'</small>':'';let inp,num=null,type='n';
       if(d[2]==='t'){
         type='t';el.innerHTML='<span class="nm">'+d[1]+'</span><input type="checkbox">';inp=el.querySelector('input');
-        inp.onchange=()=>{setParam(k,inp.checked?1:0,true);inp.blur();};
+        inp.onchange=()=>{b.set(k,inp.checked?1:0,true);inp.blur();};
       }else if(d[2]==='s'){
-        type='s';el.innerHTML='<span class="nm">'+d[1]+'</span><span></span><select>'+d[3].map(o=>'<option value="'+o[0]+'">'+o[1]+'</option>').join('')+'</select>';inp=el.querySelector('select');
-        inp.onchange=()=>{setParam(k,+inp.value,true);inp.blur();};
+        type='s';el.innerHTML='<span class="nm">'+d[1]+'</span><span></span><select>'+d[3].map(x=>'<option value="'+x[0]+'">'+x[1]+'</option>').join('')+'</select>';inp=el.querySelector('select');
+        inp.onchange=()=>{b.set(k,+inp.value,true);inp.blur();};
       }else{
         el.innerHTML='<span class="nm" title="按兩下還原這一項">'+d[1]+unit+'</span><input class="val" type="number" min="'+d[2]+'" max="'+d[3]+'" step="'+d[4]+'"><input type="range" min="'+d[2]+'" max="'+d[3]+'" step="'+d[4]+'">';
         num=el.querySelector('.val');inp=el.querySelector('input[type=range]');
-        inp.oninput=()=>setParam(k,+inp.value,false);inp.onchange=()=>{setParam(k,+inp.value,true);inp.blur();};
-        num.onchange=()=>{if(num.value!=='')setParam(k,+num.value,true);num.blur();};
-        el.querySelector('.nm').ondblclick=()=>setParam(k,presetValue(curPreset,k),true);
+        inp.oninput=()=>b.set(k,+inp.value,false);inp.onchange=()=>{b.set(k,+inp.value,true);inp.blur();};
+        num.onchange=()=>{if(num.value!=='')b.set(k,+num.value,true);num.blur();};
+        el.querySelector('.nm').ondblclick=()=>b.set(k,b.pv(b.cur,k),true);
       }
       if(d[7]){const n=document.createElement('span');n.className='note';n.textContent=d[7];el.appendChild(n);}
-      rows[k]={el,inp,num,type};det.appendChild(el);
+      b.rows[k]={el,inp,num,type};det.appendChild(el);
     }
     gs.appendChild(det);
   });
-  const io=document.createElement('details');
-  io.innerHTML='<summary>匯出與匯入<small>把調好的數值存成文字</small></summary><div class="io"><textarea id="ioText" spellcheck="false" placeholder="按「匯出」會把目前全部的數值放在這裡並複製；貼上之前匯出的文字再按「套用」可以還原。"></textarea><div><button id="bExport">匯出目前數值</button><button id="bImport">套用</button><span id="ioMsg"></span></div></div>';
-  gs.appendChild(io);
+  root.querySelector('.tools').onclick=e=>{
+    const a=e.target.dataset.a;if(!a)return;
+    if(a==='reset'){b.edits[b.cur]={};b.apply(b.cur);}else gs.querySelectorAll('details').forEach(d=>d.open=a==='open');
+  };
+  b.filter=q=>{for(const k in b.rows)b.rows[k].el.hidden=!!q&&!b.rows[k].el.dataset.s.includes(q);if(q)gs.querySelectorAll('details').forEach(d=>d.open=true);};
+  b.dump=()=>({preset:b.presets[b.cur].name,changedFromPreset:b.edits[b.cur],all:b.vals});
+  b.load=src=>{let n=0;for(const k in src)if(k in b.def&&typeof src[k]==='number'){b.set(k,src[k],false);n++;}return n;};
+  return b;
+}
+function rescaleHp(){
+  for(const u of S.units)if(u.team===1&&!u.isPlayer){const f=u.hp/u.maxHp;u.maxHp=P.eHP;u.hp=f*P.eHP;}
+  const pl=S.player;if(pl){const f=pl.hp/pl.maxHp;pl.maxHp=P.pHP;pl.hp=f*P.pHP;}hudDirty=true;
+}
+let feel,anim;
+function tagUpdate(){
+  if(!feel||!anim)return;const f=PRESETS[feel.cur],a=APRESETS[anim.cur];
+  $('presetTag').innerHTML='手感 '+feel.keyLabel(feel.cur)+'　'+f.name+'　·　'+f.ref+'<br>動畫 '+anim.keyLabel(anim.cur)+'　'+a.name;
+}
+function showTab(id){
+  for(const t of ['feel','anim']){$('book-'+t).hidden=t!==id;$('tab-'+t).classList.toggle('on',t===id);}
+}
+function buildPanel(){
+  feel=makeBook({id:'feel',title:'打擊手感預設',groups:GROUPS,presets:PRESETS,vals:P,def:DEF,meta:META,openCount:4,
+    keyLabel:i=>String((i+1)%10),refWord:'參考',note:'依印象調的近似值，不是從遊戲裡量的。',
+    onSet(k,v,ui){
+      if(k==='perSide'&&ui)restart();
+      if(k==='eHP'||k==='pHP')rescaleHp();
+      if(k==='endless'&&v&&S.over){S.over=false;banner(null);}
+      if(k==='vol'&&master)master.gain.value=muted?0:v;
+    },
+    onPreset(i,old){
+      if(S.units.length){if(P.perSide!==old.perSide)restart();else{rescaleHp();if(P.endless&&S.over){S.over=false;banner(null);}}}
+      if(master)master.gain.value=muted?0:P.vol;
+    }});
+  anim=makeBook({id:'anim',title:'角色動畫預設',groups:AGROUPS,presets:APRESETS,vals:A,def:ADEF,meta:AMETA,openCount:4,
+    keyLabel:i=>'⇧'+(i+1),refWord:'方向',note:'只改角色怎麼動，不會動到打擊手感那一頁的任何數值。'});
+  $('tab-feel').onclick=()=>showTab('feel');$('tab-anim').onclick=()=>showTab('anim');
   $('bExport').onclick=()=>{
-    const diff={};for(const k in P)if(P[k]!==DEF[k])diff[k]=P[k];
-    const txt=JSON.stringify({preset:PRESETS[curPreset].name,ref:PRESETS[curPreset].ref,changedFromPreset:edits[curPreset],diffFromDefault:diff,all:P},null,1);
+    const txt=JSON.stringify({feel:feel.dump(),anim:anim.dump()},null,1);
     $('ioText').value=txt;$('ioMsg').textContent='已放進文字框';
     if(navigator.clipboard)navigator.clipboard.writeText(txt).then(()=>{$('ioMsg').textContent='已複製';},()=>{});
   };
   $('bImport').onclick=()=>{
-    try{const o=JSON.parse($('ioText').value),src=o.all||o;let n=0;for(const k in src)if(k in DEF&&typeof src[k]==='number'){setParam(k,src[k],false);n++;}$('ioMsg').textContent='套用了 '+n+' 項';}
-    catch(e){$('ioMsg').textContent='看不懂這段文字';}
+    try{
+      const o=JSON.parse($('ioText').value);let n=0;
+      if(o.feel||o.anim){if(o.feel)n+=feel.load(o.feel.all||o.feel);if(o.anim)n+=anim.load(o.anim.all||o.anim);}
+      else{const src=o.all||o;n=feel.load(src)+anim.load(src);}
+      $('ioMsg').textContent='套用了 '+n+' 項';
+    }catch(e){$('ioMsg').textContent='看不懂這段文字';}
   };
-  $('search').oninput=()=>{
-    const q=$('search').value.trim().toLowerCase();
-    for(const k in rows)rows[k].el.hidden=!!q&&!rows[k].el.dataset.s.includes(q);
-    if(q)gs.querySelectorAll('details').forEach(d=>d.open=true);
-  };
-  $('bOpen').onclick=()=>gs.querySelectorAll('details').forEach(d=>d.open=true);
-  $('bClose').onclick=()=>gs.querySelectorAll('details').forEach(d=>d.open=false);
-  $('bReset').onclick=()=>{edits[curPreset]={};applyPreset(curPreset);};
-  $('bRestart').onclick=()=>{restart();$('bRestart').blur();};
-  $('panel').addEventListener('click',e=>{if(e.target.closest('button'))e.target.closest('button').blur();});
+  $('search').oninput=()=>{const q=$('search').value.trim().toLowerCase();feel.filter(q);anim.filter(q);};
+  $('bRestart').onclick=()=>restart();
+  $('panel').addEventListener('click',e=>{const x=e.target.closest('button');if(x)x.blur();});
   $('panelBtn').onclick=()=>{document.body.classList.toggle('nopanel');resize();};
 }
-function applyPreset(i){
-  const oldSide=P.perSide;curPreset=i;
-  for(const k in DEF)P[k]=k in edits[i]?edits[i][k]:presetValue(i,k);
-  for(const k in rows)refreshRow(k);
-  [...$('presets').children].forEach((b,j)=>b.classList.toggle('on',j===i));markDirty();
-  const p=PRESETS[i];$('pdesc').innerHTML='<b>'+((i+1)%10)+'　'+p.name+'</b>（參考：'+p.ref+'）<br>'+p.desc+'<br>依印象調的近似值，不是從遊戲裡量的。';
-  $('presetTag').textContent=((i+1)%10)+'　'+p.name+'　·　'+p.ref;
-  if(S.units.length){
-    if(P.perSide!==oldSide)restart();
-    else{for(const u of S.units)if(u.team===1&&!u.isPlayer){const f=u.hp/u.maxHp;u.maxHp=P.eHP;u.hp=f*P.eHP;}
-      const pl=S.player,f=pl.hp/pl.maxHp;pl.maxHp=P.pHP;pl.hp=f*P.pHP;hudDirty=true;if(P.endless&&S.over){S.over=false;banner(null);}}
-  }
-  if(master)master.gain.value=muted?0:P.vol;
-}
+function applyPreset(i){feel.apply(i);}
+function setParam(k,v,ui){feel.set(k,v,ui);}
 
 /* ───────────────────────── 輸入 ───────────────────────── */
 const keys={};
@@ -1003,7 +1313,7 @@ addEventListener('keydown',e=>{
   else if(c==='KeyP')paused=!paused;
   else if(c==='KeyM'){muted=!muted;if(master)master.gain.value=muted?0:P.vol;}
   else if(c==='Tab'){e.preventDefault();document.body.classList.toggle('nopanel');resize();}
-  else if(/^Digit\d$/.test(c)&&!e.repeat){applyPreset((+c.slice(5)+9)%10);}
+  else if(/^Digit\d$/.test(c)&&!e.repeat){const n=+c.slice(5);if(e.shiftKey){if(n>=1&&n<=APRESETS.length){anim.apply(n-1);showTab('anim');}}else applyPreset((n+9)%10);}
   else if(c.startsWith('Arrow')&&e.target.tagName!=='INPUT')e.preventDefault();
 });
 addEventListener('keyup',e=>{keys[e.code]=false;});
@@ -1036,7 +1346,7 @@ function frame(now){
       while(rem>1e-5){const d=Math.min(DT,rem);step(d);rem-=d;simdt+=d;if(freeze>0)break;}
     }
   }
-  fxUpdate(simdt);cameraUpdate(paused?0:rdt);syncMeshes();
+  fxUpdate(simdt);cameraUpdate(paused?0:rdt);syncMeshes(simdt,paused?0:rdt);
   const u=postMat.uniforms;u.uImp.value=impactT>0?1:0;u.uStyle.value=P.ifStyle;u.uChroma.value=P.chroma*Math.min(1.5,trauma);u.uBlur.value=P.radialBlur*punch;u.uVig.value=P.vignette;
   renderer.setRenderTarget(rt);renderer.render(scene,camera);renderer.setRenderTarget(null);renderer.render(postScene,postCam);
   drawOverlay(simdt);hud();
@@ -1046,12 +1356,13 @@ if(typeof THREE==='undefined'||!initGL()){$('fail').hidden=false;}
 else{
   const q=new URLSearchParams(location.search);
   applyPreset(Math.min(9,Math.max(0,(+q.get('preset')||1)-1)));
+  anim.apply(Math.min(APRESETS.length-1,Math.max(0,(+q.get('anim')||1)-1)));if(q.has('anim'))showTab('anim');
   resize();new ResizeObserver(resize).observe(stage);
   restart(q.has('seed')?+q.get('seed'):null);
   requestAnimationFrame(frame);
 }
-/* 給檢查腳本用：不畫圖跑一場、換預設、讀寫數值 */
-window.__fight={S,P,PRESETS,DEF,simulate,restart,applyPreset,setParam,attack,step};
+/* 給檢查腳本用：不畫圖跑一場、換預設、讀寫兩本參數 */
+window.__fight={S,P,A,PRESETS,APRESETS,DEF,ADEF,simulate,restart,applyPreset,setParam,attack,step,get feel(){return feel;},get anim(){return anim;},showTab};
 </script>
 </body>
 </html>
